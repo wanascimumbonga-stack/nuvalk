@@ -293,6 +293,10 @@ body.instory{overflow:hidden}
 .vb{display:inline-block;vertical-align:-3px;margin-left:5px;width:16px;height:16px;flex:none}
 .me h2 .vb{width:22px;height:22px;vertical-align:-3px}
 .pill{display:inline-block;padding:4px 12px;border-radius:999px;background:color-mix(in srgb,var(--gold) 20%,var(--surface));border:1px solid color-mix(in srgb,var(--gold) 55%,var(--line));color:var(--gold-text);font-weight:700;font-size:13px}
+.chip.bell{position:relative;padding:6px 9px}
+.chip.bell .ico{width:18px;height:18px}
+.bbadge{position:absolute;top:-6px;right:-5px;min-width:18px;height:18px;border-radius:9px;background:var(--love);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;padding:0 5px}
+.nitem b{white-space:normal!important}
 </style>
 </head>
 <body>
@@ -318,7 +322,7 @@ body.instory{overflow:hidden}
   <header class="top">
     <div class="top-row">
       <div class="logo"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" style="fill:var(--accent)"/><path d="M8 11l8 12 8-12" style="fill:none;stroke:var(--accent-ink)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24" cy="8" r="2.6" style="fill:var(--gold)"/></svg><span><i>nu</i>valk</span></div>
-      <div class="chips"><button class="chip streak pulse" id="chipStreak" aria-label="Série quotidienne et coffre"><span id="streakTxt">0 j</span></button></div>
+      <div class="chips"><button class="chip bell" id="chipBell" aria-label="Notifications"></button><button class="chip streak pulse" id="chipStreak" aria-label="Série quotidienne et coffre"><span id="streakTxt">0 j</span></button></div>
     </div>
     <div class="xpbar" aria-hidden="true"><i id="xpFill"></i></div>
     <div class="xpmeta"><span id="lvlTxt">Niveau 1</span><span id="xpTxt">0 / 100 XP</span></div>
@@ -407,7 +411,8 @@ const I={
   cam:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   stop:'<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>',
   x:'<path d="M6 6l12 12M18 6L6 18"/>',
-  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>'
+  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+  bell:'<path d="M6 17v-6a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"/>'
 };
 const ico=n=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 const BG=['linear-gradient(135deg,#2f5d8a,#4a86bd)','linear-gradient(135deg,#0f6b6b,#27968a)','linear-gradient(135deg,#3a4a73,#6a7fb8)','linear-gradient(135deg,#2a3b4c,#4f6f87)','linear-gradient(135deg,#2f5a48,#5c9473)','linear-gradient(135deg,#5a4a73,#8b72b3)'];
@@ -419,7 +424,7 @@ const AUDMIME={m4a:'audio/mp4','3gp':'audio/3gpp',amr:'audio/amr',aac:'audio/aac
 
 /* ---------- état ---------- */
 let uid=null,view='feed',chatWith=null,openSheetFor=null;
-const D={badges:{},avatars:{},stories:[],profiles:{},posts:[],likes:{},comments:{},follows:new Set(),msgs:[]};
+const D={notifs:[],notifOk:false,badges:{},avatars:{},stories:[],profiles:{},posts:[],likes:{},comments:{},follows:new Set(),msgs:[]};
 const L={posts:false,err:''};
 const S={xp:0,coins:50,streak:0,last:'',loaded:false};
 let reads={};
@@ -534,6 +539,7 @@ function needProfiles(){
   D.posts.forEach(p=>{if(!D.profiles[p.uid])miss.push(p.uid)});
   D.msgs.forEach(x=>{if(!D.profiles[x.from])miss.push(x.from);if(!D.profiles[x.to])miss.push(x.to)});
   Object.values(D.comments).forEach(l=>l.forEach(c=>{if(!D.profiles[c.uid])miss.push(c.uid)}));
+  D.notifs.forEach(n=>{if(n.actor&&!D.profiles[n.actor])miss.push(n.actor)});
   if(miss.length)pfWant();
 }
 async function loadPosts(){
@@ -585,7 +591,7 @@ function subscribe(){
   });
   ch.on('postgres_changes',{event:'*',schema:'public',table:'messages'},p=>{
     rMsg();
-    const x=p.new;if(p.eventType==='INSERT'&&x&&x.receiver===uid&&!(view==='chat'&&chatWith===x.sender))toast(nm(x.sender).split(' ')[0]+' t’a écrit');
+    const x=p.new;if(p.eventType==='INSERT'&&x&&x.receiver===uid&&!(view==='chat'&&chatWith===x.sender)){toast(nm(x.sender).split(' ')[0]+' t’a écrit');osNotify(nm(x.sender),'t’a envoyé un message','m-'+x.sender)}
   });
   ch.subscribe();
   const ex=sb.channel('nuvalk-extra');
@@ -593,6 +599,16 @@ function subscribe(){
   ex.on('postgres_changes',{event:'*',schema:'public',table:'stories'},()=>rSt());
   ex.on('postgres_changes',{event:'*',schema:'public',table:'profiles'},()=>pfWant());
   ex.subscribe();
+  const nt=sb.channel('nuvalk-notif');
+  nt.on('postgres_changes',{event:'INSERT',schema:'public',table:'notifications',filter:'user_id=eq.'+uid},p=>{
+    const x=p.new||{};
+    (async()=>{
+      await loadNotifs();
+      if(x.actor&&!D.profiles[x.actor])await loadProfiles();
+      osNotify('Nuvalk',notifPlain(x.kind,x.actor),'n-'+x.id);
+    })();
+  });
+  nt.subscribe();
 }
 
 /* ---------- rendu ---------- */
@@ -672,13 +688,13 @@ function renderAll(){
   const fol=[...D.follows].filter(k=>k.startsWith(uid+'>')).length,fans=[...D.follows].filter(k=>k.endsWith('>'+uid)).length;
   const lvl=Math.floor(S.xp/LV)+1;
   const bad=[['Série de 7',curStreak()>=7],['Niveau 5',lvl>=5],['Créateur',mine.length>0]];
-  setHtml($('#meTop'),'me',`<div class="me"><button class="avbtn" data-act="avatar" aria-label="Changer ma photo">${av(uid,84)}<span class="cam">${ico('cam')}</span></button><h2>${nameHtml(uid)}</h2>${titleOf(uid)?`<span class="pill">${esc(titleOf(uid))}</span>`:''}<span style="color:var(--muted)">Niveau ${lvl}</span></div>
+  setHtml($('#meTop'),'me',`<div class="me"><button class="avbtn" data-act="avatar" aria-label="Changer ma photo">${av(uid,84)}<span class="cam">${ico('cam')}</span></button><h2>${nameHtml(uid)}</h2>${titleOf(uid)?`<span class="pill">${esc(titleOf(uid))}</span>`:''}<span style="color:var(--muted)">Niveau ${lvl}</span><button class="btn ghost" data-act="rename" style="margin-top:8px;padding:8px 16px">Modifier mon nom</button></div>
   <div class="stats"><div class="stat"><b>${mine.length}</b><span>Publications</span></div><div class="stat"><b>${fans}</b><span>Abonnés</span></div><div class="stat"><b>${fol}</b><span>Abonnements</span></div></div>
   <div class="badges">${bad.map(b=>`<span class="bd ${b[1]?'':'lock'}">${b[0]}${b[1]?'':' · à débloquer'}</span>`).join('')}</div>`);
   $('#mineEmpty').hidden=mine.length>0;
   reconcile($('#mine'),mine,'p');
   if(openSheetFor&&$('#cmlist'))fillComments(openSheetFor);
-  renderMsgs();renderStories();renderInstall();
+  renderMsgs();renderStories();renderInstall();renderBell();
 }
 let rq=0;function schedule(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;if(uid)renderAll()})}
 
@@ -824,6 +840,7 @@ document.addEventListener('click',e=>{
   else if(a==='openchat'){closeSheet();openChat(b.dataset.u)}
   else if(a==='newchat')peopleSheet();
   else if(a==='avatar')pickAvatar();
+  else if(a==='rename')renameSheet();
   else if(a==='addstory')storySheet();
   else if(a==='openstory')openStory(b.dataset.u);
   else if(a==='install')doInstall();
@@ -1229,6 +1246,70 @@ function storySheet(){
   });
 }
 
+/* ---------- notifications ---------- */
+async function loadNotifs(){
+  const r=await sb.from('notifications').select('id,actor,kind,post_id,seen,created_at').order('created_at',{ascending:false}).limit(50);
+  if(r.error)return;
+  D.notifOk=true;
+  D.notifs=r.data.map(x=>({id:x.id,actor:x.actor,k:x.kind,post:x.post_id,seen:!!x.seen,ts:Date.parse(x.created_at)}));
+  needProfiles();schedule();
+}
+function notifPlain(k,a){
+  const who=nm(a).split(' ')[0];
+  return k==='like'?who+' a aimé ta publication':k==='comment'?who+' a commenté ta publication':who+' s’est abonné à toi';
+}
+function renderBell(){
+  const n=D.notifs.filter(x=>!x.seen).length,b=$('#chipBell');
+  let bd=b.querySelector('.bbadge');
+  if(n){if(!bd){bd=document.createElement('span');bd.className='bbadge';b.appendChild(bd)}bd.textContent=n>9?'9+':n}else if(bd)bd.remove();
+}
+function osNotify(title,body,tag){
+  if(!('Notification' in window)||Notification.permission!=='granted'||!document.hidden)return;
+  const opts={body,icon:'icon-192.png',badge:'icon-192.png',data:{url:location.href}};
+  if(tag)opts.tag=tag;
+  if(navigator.serviceWorker&&navigator.serviceWorker.ready)navigator.serviceWorker.ready.then(r=>r.showNotification(title,opts)).catch(()=>{try{new Notification(title,opts)}catch(e){}});
+  else{try{new Notification(title,opts)}catch(e){}}
+}
+function notifSheet(){
+  const perm=('Notification' in window)?Notification.permission:'unsupported';
+  const list=D.notifs;
+  const top=perm==='default'?'<div class="card" style="margin:8px 0"><p style="margin:0;color:var(--muted)">Reçois une alerte sur ton téléphone quand quelqu’un interagit avec toi. Elle arrive quand Nuvalk est ouvert ou en arrière-plan.</p><button class="btn" id="enNotif">Activer les alertes</button></div>'
+    :perm==='denied'?'<p class="hint" style="padding:0 0 8px">Les alertes sont bloquées. Autorise-les dans les réglages du site, depuis le menu de ton navigateur.</p>'
+    :perm==='unsupported'?'<p class="hint" style="padding:0 0 8px">Ce navigateur ne permet pas les alertes. Installe Nuvalk depuis l’onglet Profil pour y accéder.</p>':'';
+  openSheet('<h2>Notifications</h2>'+top+(list.length?list.map(n=>`<button class="conv nitem" data-nid="${esc(n.id)}" style="margin-top:8px;${n.seen?'':'border-color:var(--accent)'}">${av(n.actor,40)}<div class="who"><b>${esc(notifPlain(n.k,n.actor))}</b><span>${esc(rel(n.ts))}</span></div></button>`).join(''):'<div class="empty" style="margin-top:10px">Aucune notification pour l’instant. Les j’aime, commentaires et nouveaux abonnés apparaîtront ici.</div>'));
+  const en=$('#enNotif');
+  if(en)en.addEventListener('click',async()=>{
+    try{const p=await Notification.requestPermission();toast(p==='granted'?'Alertes activées':'Alertes refusées')}catch(e){toast('Alertes indisponibles')}
+    closeSheet();
+  });
+  $('#sheetBody').querySelectorAll('[data-nid]').forEach(b=>b.addEventListener('click',()=>{
+    const n=D.notifs.find(x=>x.id===b.dataset.nid);closeSheet();if(!n)return;
+    if(n.k!=='follow'&&n.post&&byId(n.post))commentSheet(n.post);else if(n.k==='follow')go('me');
+  }));
+  const ids=D.notifs.filter(n=>!n.seen).map(n=>n.id);
+  if(ids.length){
+    D.notifs.forEach(n=>{n.seen=true});renderBell();
+    sb.from('notifications').update({seen:true}).in('id',ids).then(()=>{});
+  }
+}
+$('#chipBell').innerHTML=ico('bell');
+$('#chipBell').addEventListener('click',notifSheet);
+
+/* ---------- changer de nom ---------- */
+function renameSheet(){
+  openSheet(`<h2>Modifier mon nom</h2><p class="hint" style="padding:0 0 4px">Entre 2 et 40 caractères. Ton nom est visible par tout le monde.</p><input class="search" id="rnIn" maxlength="40" value="${esc(D.profiles[uid]||'')}" autocomplete="nickname" aria-label="Nouveau nom"><button class="btn" id="rnGo" style="width:100%;margin-top:6px">Enregistrer</button>`);
+  $('#rnGo').addEventListener('click',()=>{
+    const v=$('#rnIn').value.trim().replace(/\s+/g,' ');
+    if(v.length<2||v.length>40){toast('Ton nom doit avoir entre 2 et 40 caractères');return}
+    if(v===D.profiles[uid]){closeSheet();return}
+    guarded('rename',async()=>{
+      const r=await sb.from('profiles').update({name:v}).eq('id',uid);
+      if(r.error)throw r.error;
+      D.profiles[uid]=v;closeSheet();schedule();toast('Nom mis à jour');
+    });
+  });
+}
+
 /* ---------- installation ---------- */
 let deferred=null;
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
@@ -1304,7 +1385,7 @@ async function start(user){
   uid=user.id;
   $('#auth').hidden=true;$('#app').hidden=false;
   go('feed');renderAll();
-  await Promise.all([loadProfiles(),loadPosts(),loadLikes(),loadComments(),loadFollows(),loadMsgs(),loadProgress(),loadStories()]);
+  await Promise.all([loadProfiles(),loadPosts(),loadLikes(),loadComments(),loadFollows(),loadMsgs(),loadProgress(),loadStories(),loadNotifs()]);
   subscribe();schedule();
   setInterval(()=>{if(document.visibilityState==='visible')schedule()},60000);
 }
