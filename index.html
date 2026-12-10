@@ -440,7 +440,7 @@ function burst(el,emoji){
     document.body.appendChild(s);setTimeout(()=>s.remove(),1100);
   }
 }
-let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2200)}
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),6000)}
 
 /* ---------- progression ---------- */
 function head(){
@@ -656,10 +656,11 @@ async function guarded(key,fn){
 }
 function errText(e){
   const m=String((e&&e.message)||e||'');
-  if(/payload too large|exceeded|too large/i.test(m))return 'Fichier trop lourd';
-  if(/row-level security|permission|policy/i.test(m))return 'Action non autorisée';
-  if(/network|fetch/i.test(m))return 'Problème de connexion';
-  return 'Action impossible pour le moment';
+  const d=(' ('+m.replace(/\s+/g,' ').slice(0,90)+')');
+  if(/payload too large|exceeded|too large/i.test(m))return 'Fichier trop lourd'+d;
+  if(/row-level security|permission|policy/i.test(m))return 'Action non autorisée'+d;
+  if(/network|fetch|load failed/i.test(m))return 'Problème de connexion'+d;
+  return 'Action impossible'+d;
 }
 
 function fillComments(id){
