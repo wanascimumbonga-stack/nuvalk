@@ -290,6 +290,9 @@ body.instory{overflow:hidden}
 .ibar span{flex:1;font-weight:700;font-size:14px;min-width:0}
 .ibar .btn{padding:8px 14px}
 .me .avbtn .av{width:84px;height:84px}
+.vb{display:inline-block;vertical-align:-3px;margin-left:5px;width:16px;height:16px;flex:none}
+.me h2 .vb{width:22px;height:22px;vertical-align:-3px}
+.pill{display:inline-block;padding:4px 12px;border-radius:999px;background:color-mix(in srgb,var(--gold) 20%,var(--surface));border:1px solid color-mix(in srgb,var(--gold) 55%,var(--line));color:var(--gold-text);font-weight:700;font-size:13px}
 </style>
 </head>
 <body>
@@ -416,7 +419,7 @@ const AUDMIME={m4a:'audio/mp4','3gp':'audio/3gpp',amr:'audio/amr',aac:'audio/aac
 
 /* ---------- état ---------- */
 let uid=null,view='feed',chatWith=null,openSheetFor=null;
-const D={avatars:{},stories:[],profiles:{},posts:[],likes:{},comments:{},follows:new Set(),msgs:[]};
+const D={badges:{},avatars:{},stories:[],profiles:{},posts:[],likes:{},comments:{},follows:new Set(),msgs:[]};
 const L={posts:false,err:''};
 const S={xp:0,coins:50,streak:0,last:'',loaded:false};
 let reads={};
@@ -440,6 +443,9 @@ function rel(ts){
   const h=Math.round(m/60);if(h<24)return 'il y a '+h+' h';
   return 'il y a '+Math.round(h/24)+' j';
 }
+const SHIELD='<svg class="vb" viewBox="0 0 20 20" role="img" aria-label="Compte certifié"><path d="M10 1.5l6.5 2.5v5c0 4.2-2.7 7.2-6.5 9-3.8-1.8-6.5-4.8-6.5-9v-5z" fill="#f2c14e"/><path d="M6.6 10.2l2.4 2.4 4.5-4.8" fill="none" stroke="#2a1d00" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const nameHtml=u=>esc(nm(u))+(D.badges[u]?SHIELD:'');
+const titleOf=u=>D.badges[u]==='founder'?'Créateur fondateur':D.badges[u]==='verified'?'Compte certifié':'';
 function av(u,sz){
   const st=sz?`width:${sz}px;height:${sz}px;`:'';
   const ap=D.avatars[u];
@@ -515,11 +521,12 @@ async function loadProgress(){
 /* ---------- chargement des données ---------- */
 const debounced=(fn,ms)=>{let t=0;return()=>{clearTimeout(t);t=setTimeout(fn,ms)}};
 async function loadProfiles(){
-  let r=await sb.from('profiles').select('id,name,avatar_path').limit(2000);
+  let r=await sb.from('profiles').select('id,name,avatar_path,badge').limit(2000);
+  if(r.error)r=await sb.from('profiles').select('id,name,avatar_path').limit(2000);
   if(r.error)r=await sb.from('profiles').select('id,name').limit(2000);
   if(r.error){L.err=r.error.message;schedule();return}
-  const m={},a={};r.data.forEach(x=>{m[x.id]=x.name;if(x.avatar_path)a[x.id]=x.avatar_path});
-  D.profiles=m;D.avatars=a;schedule();
+  const m={},a={},bd={};r.data.forEach(x=>{m[x.id]=x.name;if(x.avatar_path)a[x.id]=x.avatar_path;if(x.badge==='founder'||x.badge==='verified')bd[x.id]=x.badge});
+  D.profiles=m;D.avatars=a;D.badges=bd;schedule();
 }
 let pfWant=debounced(loadProfiles,400);
 function needProfiles(){
@@ -603,7 +610,7 @@ function likeBtn(p,cls){
 function pSlots(p){
   const f=D.follows.has(uid+'>'+p.uid),cm=(D.comments[p.id]||[]).length,mine=p.uid===uid;
   return {
-    h:`<div class="post-h">${av(p.uid)}<div class="who"><b>${esc(nm(p.uid))}</b><span>${esc(rel(p.ts))}</span></div>${mine?`<button class="follow on" data-act="delpost" data-id="${esc(p.id)}">Supprimer</button>`:`<button class="follow ${f?'on':''}" data-act="follow" data-u="${esc(p.uid)}">${f?'Abonné':"S'abonner"}</button>`}</div>`,
+    h:`<div class="post-h">${av(p.uid)}<div class="who"><b>${nameHtml(p.uid)}</b><span>${titleOf(p.uid)?esc(titleOf(p.uid))+' · ':''}${esc(rel(p.ts))}</span></div>${mine?`<button class="follow on" data-act="delpost" data-id="${esc(p.id)}">Supprimer</button>`:`<button class="follow ${f?'on':''}" data-act="follow" data-u="${esc(p.uid)}">${f?'Abonné':"S'abonner"}</button>`}</div>`,
     m:mediaHtml(p),
     c:p.t!=='text'&&p.text?`<p class="cap">${esc(p.text)}</p>`:'',
     a:`<div class="acts">${likeBtn(p,'act')}<button class="act" data-act="comment" data-id="${esc(p.id)}" aria-label="Commenter">${ico('chat')}<span>${cm}</span></button><button class="act" data-act="share" data-id="${esc(p.id)}" aria-label="Partager">${ico('share')}</button></div>`
@@ -613,7 +620,7 @@ function vSlots(p){
   const f=D.follows.has(uid+'>'+p.uid),cm=(D.comments[p.id]||[]).length;
   return {
     m:p.path?`<video src="${esc(postUrl(p.path))}" loop muted playsinline preload="metadata"></video>`:'',
-    i:`<b>${esc(nm(p.uid))}</b><p>${esc(p.text||'')}</p><small>${esc(rel(p.ts))}</small>`,
+    i:`<b>${nameHtml(p.uid)}</b><p>${esc(p.text||'')}</p><small>${esc(rel(p.ts))}</small>`,
     r:`${p.uid===uid?'':`<button class="vbtn" data-act="follow" data-u="${esc(p.uid)}" aria-label="S'abonner">${av(p.uid,34)}<span>${f?'Abonné':'Suivre'}</span></button>`}${likeBtn(p,'vbtn').replace('<svg class="ico"','<svg class="ico" style="fill:currentColor"')}<button class="vbtn" data-act="comment" data-id="${esc(p.id)}" aria-label="Commenter">${ico('chat')}<span>${cm}</span></button><button class="vbtn" data-act="share" data-id="${esc(p.id)}" aria-label="Partager">${ico('share')}<span>Partager</span></button>`
   };
 }
@@ -665,7 +672,7 @@ function renderAll(){
   const fol=[...D.follows].filter(k=>k.startsWith(uid+'>')).length,fans=[...D.follows].filter(k=>k.endsWith('>'+uid)).length;
   const lvl=Math.floor(S.xp/LV)+1;
   const bad=[['Série de 7',curStreak()>=7],['Niveau 5',lvl>=5],['Créateur',mine.length>0]];
-  setHtml($('#meTop'),'me',`<div class="me"><button class="avbtn" data-act="avatar" aria-label="Changer ma photo">${av(uid,84)}<span class="cam">${ico('cam')}</span></button><h2>${esc(nm(uid))}</h2><span style="color:var(--muted)">Niveau ${lvl}</span></div>
+  setHtml($('#meTop'),'me',`<div class="me"><button class="avbtn" data-act="avatar" aria-label="Changer ma photo">${av(uid,84)}<span class="cam">${ico('cam')}</span></button><h2>${nameHtml(uid)}</h2>${titleOf(uid)?`<span class="pill">${esc(titleOf(uid))}</span>`:''}<span style="color:var(--muted)">Niveau ${lvl}</span></div>
   <div class="stats"><div class="stat"><b>${mine.length}</b><span>Publications</span></div><div class="stat"><b>${fans}</b><span>Abonnés</span></div><div class="stat"><b>${fol}</b><span>Abonnements</span></div></div>
   <div class="badges">${bad.map(b=>`<span class="bd ${b[1]?'':'lock'}">${b[0]}${b[1]?'':' · à débloquer'}</span>`).join('')}</div>`);
   $('#mineEmpty').hidden=mine.length>0;
@@ -714,7 +721,7 @@ function errText(e){
 
 function fillComments(id){
   const l=D.comments[id]||[];
-  $('#cmlist').innerHTML=l.length?l.map(c=>`<div class="cm">${av(c.uid,34)}<div><small>${esc(nm(c.uid))} · ${esc(rel(c.ts))}</small><p>${esc(c.text)}</p></div></div>`).join(''):'<div class="empty">Sois le premier à commenter (+5 XP).</div>';
+  $('#cmlist').innerHTML=l.length?l.map(c=>`<div class="cm">${av(c.uid,34)}<div><small>${nameHtml(c.uid)} · ${esc(rel(c.ts))}</small><p>${esc(c.text)}</p></div></div>`).join(''):'<div class="empty">Sois le premier à commenter (+5 XP).</div>';
 }
 function commentSheet(id){
   openSheetFor=id;
@@ -907,7 +914,7 @@ function renderMsgs(){
   const cs=convos();
   const ce=$('#convEmpty');ce.hidden=cs.length>0;
   ce.textContent='Aucune conversation pour l’instant. Touche « Nouveau » pour écrire à quelqu’un.';
-  setHtml($('#convs'),'convs',cs.map(c=>`<button class="conv" data-act="openchat" data-u="${esc(c.u)}">${av(c.u,44)}<div class="who"><b>${esc(nm(c.u))}</b><span>${esc((c.last.from===uid?'Toi : ':'')+previewOf(c.last))}</span></div><div style="text-align:right"><small style="color:var(--muted)">${esc(rel(c.last.ts))}</small>${c.unread?`<div class="ub">${c.unread}</div>`:''}</div></button>`).join(''));
+  setHtml($('#convs'),'convs',cs.map(c=>`<button class="conv" data-act="openchat" data-u="${esc(c.u)}">${av(c.u,44)}<div class="who"><b>${nameHtml(c.u)}</b><span>${esc((c.last.from===uid?'Toi : ':'')+previewOf(c.last))}</span></div><div style="text-align:right"><small style="color:var(--muted)">${esc(rel(c.last.ts))}</small>${c.unread?`<div class="ub">${c.unread}</div>`:''}</div></button>`).join(''));
   const tot=cs.reduce((n,c)=>n+c.unread,0);
   const nb=document.querySelector('.nb[data-view="msgs"]');
   if(nb){let bd=nb.querySelector('.nbadge');if(tot){if(!bd){bd=document.createElement('span');bd.className='nbadge';nb.appendChild(bd)}bd.textContent=tot>9?'9+':tot}else if(bd)bd.remove()}
@@ -934,7 +941,7 @@ function msgBody(x){
 }
 function renderChat(){
   const o=chatWith;if(!o)return;
-  setHtml($('#chatWho'),'chatwho',`${av(o,38)}<div class="who"><b>${esc(nm(o))}</b></div>`);
+  setHtml($('#chatWho'),'chatwho',`${av(o,38)}<div class="who"><b>${nameHtml(o)}</b></div>`);
   const list=D.msgs.filter(x=>(x.from===o&&x.to===uid)||(x.from===uid&&x.to===o));
   $('#chatEmpty').hidden=list.length>0;
   const box=$('#chatList');const have=new Set([...box.children].map(c=>c.dataset.k));
@@ -1127,7 +1134,7 @@ function showStory(){
   seen[s.id]=1;saveSeen();
   sv.el=0;sv.last=performance.now();sv.paused=false;sv.dur=5000;
   $('#storyBars').innerHTML=sv.list.map((_,k)=>`<i><b style="width:${k<sv.i?100:0}%"></b></i>`).join('');
-  $('#storyHead').innerHTML=av(s.uid,36)+`<div class="who"><b>${esc(nm(s.uid))}</b><span>${esc(rel(s.ts))}</span></div>`+(s.uid===uid?`<button class="sx" data-sact="del" aria-label="Supprimer">${ico('trash')}</button>`:'')+`<button class="sx" data-sact="close" aria-label="Fermer">${ico('x')}</button>`;
+  $('#storyHead').innerHTML=av(s.uid,36)+`<div class="who"><b>${nameHtml(s.uid)}</b><span>${esc(rel(s.ts))}</span></div>`+(s.uid===uid?`<button class="sx" data-sact="del" aria-label="Supprimer">${ico('trash')}</button>`:'')+`<button class="sx" data-sact="close" aria-label="Fermer">${ico('x')}</button>`;
   const m=$('#storyMedia'),cap=s.text&&s.k!=='text'?`<p class="scap">${esc(s.text)}</p>`:'';
   if(s.k==='text')m.innerHTML=`<div class="stext" style="background:${BG[(s.bg||0)%BG.length]}"><p>${esc(s.text)}</p></div>`;
   else if(s.k==='photo')m.innerHTML=`<img src="${esc(postUrl(s.path))}" alt="Story">${cap}`;
