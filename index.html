@@ -15,6 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap">
+<script>try{window.__rec=/type=recovery/.test(location.hash+location.search);var t=localStorage.getItem('nv-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <style>
 /* Concept : application mobile à fond bleu-nuit, bleu doux comme couleur de marque, récompenses dorées, réactions en rose clair. */
 :root{
@@ -173,6 +174,13 @@ textarea{width:100%;min-height:130px;resize:vertical;background:var(--surface2);
 .arow .who{flex:1;min-width:0}.arow .who b{display:block}.arow .who span{display:block;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .arow .btn{padding:7px 12px;font-size:13px;flex:none}
 .tag{display:inline-block;font-size:11px;font-weight:800;border-radius:999px;padding:2px 8px;background:#f6d5d5;color:#8a1f1f;margin-left:6px}
+.plink{display:flex;align-items:center;gap:10px;flex:1;min-width:0;text-align:left}
+.ht{color:inherit;font-weight:800;text-decoration:underline;text-underline-offset:2px}
+.linkb{color:var(--muted);text-decoration:underline;font-size:13px;padding:6px}
+.terms{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--muted);text-align:left}
+.terms input{width:auto!important;margin-top:3px;flex:none}
+.legal h3{margin:14px 0 4px;font-size:15px}.legal p{margin:0 0 6px;color:var(--muted);font-size:14px}
+.chips{align-items:center}
 .sect{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px}
 .empty{color:var(--muted);text-align:center;padding:26px 10px;border:1px dashed var(--line);border-radius:16px}
 
@@ -342,9 +350,18 @@ body.instory{overflow:hidden}
       <input id="aName" maxlength="40" placeholder="Ton nom" autocomplete="name" hidden>
       <input id="aEmail" type="email" placeholder="Adresse e-mail" autocomplete="email" required>
       <input id="aPass" type="password" minlength="6" placeholder="Mot de passe (6 caractères minimum)" autocomplete="current-password" required>
+      <label class="terms" id="aTermsRow" hidden><input type="checkbox" id="aTerms"><span>J’accepte les <a href="#" data-act="terms" style="text-decoration:underline">conditions d’utilisation et la politique de confidentialité</a> (13 ans minimum).</span></label>
       <p class="err" id="aErr" role="alert" hidden></p>
       <button class="btn" id="aBtn" type="submit">Se connecter</button>
+      <button class="linkb" id="aForgot" type="button">Mot de passe oublié ?</button>
     </form>
+    <form id="recForm" class="card" hidden>
+      <p style="margin:0">Choisis ton nouveau mot de passe.</p>
+      <input id="rPass" type="password" minlength="6" placeholder="Nouveau mot de passe (6 caractères minimum)" autocomplete="new-password" required>
+      <p class="err" id="rErr" role="alert" hidden></p>
+      <button class="btn" type="submit">Enregistrer</button>
+    </form>
+    <p style="text-align:center;margin:10px 0 0"><button class="linkb" type="button" data-act="terms">Conditions et confidentialité</button></p>
   </div>
 </div>
 
@@ -352,7 +369,7 @@ body.instory{overflow:hidden}
   <header class="top">
     <div class="top-row">
       <div class="logo"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" style="fill:var(--accent)"/><path d="M8 11l8 12 8-12" style="fill:none;stroke:var(--accent-ink)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24" cy="8" r="2.6" style="fill:var(--gold)"/></svg><span><i>nu</i>valk</span></div>
-      <div class="chips"><button class="chip bell" id="chipBell" aria-label="Notifications"></button><button class="chip streak pulse" id="chipStreak" aria-label="Série quotidienne et coffre"><span id="streakTxt">0 j</span></button></div>
+      <div class="chips"><button class="chip" id="chipSearch" data-act="search" aria-label="Rechercher"></button><button class="chip bell" id="chipBell" aria-label="Notifications"></button><button class="chip streak pulse" id="chipStreak" aria-label="Série quotidienne et coffre"><span id="streakTxt">0 j</span></button></div>
     </div>
     <div class="xpbar" aria-hidden="true"><i id="xpFill"></i></div>
     <div class="xpmeta"><span id="lvlTxt">Niveau 1</span><span id="xpTxt">0 / 100 XP</span></div>
@@ -390,10 +407,19 @@ body.instory{overflow:hidden}
       <p style="color:var(--muted);font-size:13px;margin:0 0 6px">Réservé au fondateur. Les messages privés ne sont jamais visibles : seul leur nombre est compté.</p>
       <div id="adBox"><div class="empty">Chargement…</div></div>
     </section>
+    <section class="view" id="v-user" hidden>
+      <div class="mhead"><button class="btn ghost" data-act="uback" style="padding:8px 14px">Retour</button></div>
+      <div id="uTop"></div>
+      <div class="sect">Publications</div>
+      <div class="stack" id="uPosts"></div>
+      <div class="empty" id="uEmpty" hidden>Aucune publication pour l’instant.</div>
+    </section>
     <section class="view" id="v-me" hidden>
       <div id="meTop"></div>
       <div class="card" id="installCard" hidden style="margin:10px 0"><h2>Installer Nuvalk</h2><p id="installTxt" style="margin:0;color:var(--muted)"></p><button class="btn" id="installBtn" data-act="install" hidden>Installer l'application</button></div>
       <div class="row" style="justify-content:center;margin:10px 0"><button class="btn ghost" data-act="logout">Se déconnecter</button></div>
+      <div class="row" style="justify-content:center;margin:6px 0;flex-wrap:wrap"><button class="btn ghost" id="themeBtn" data-act="theme"></button><button class="btn ghost" data-act="terms">Conditions et confidentialité</button></div>
+      <div class="row" style="justify-content:center;margin:2px 0 6px"><button class="linkb" id="delAcctBtn" data-act="delacctsheet">Supprimer mon compte</button></div>
       <div class="sect">Mes publications</div>
       <div class="stack" id="mine"></div>
       <div class="empty" id="mineEmpty" hidden>Tu n'as rien publié pour l'instant. Une première publication rapporte 20 XP.</div>
@@ -448,6 +474,7 @@ const I={
   stop:'<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>',
   x:'<path d="M6 6l12 12M18 6L6 18"/>',
   trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+  search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   bell:'<path d="M6 17v-6a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"/>'
 };
 const ico=n=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
@@ -582,7 +609,9 @@ async function loadPosts(){
   const r=await sb.from('posts').select('id,user_id,kind,body,bg,media_path,created_at').order('created_at',{ascending:false}).limit(100);
   if(r.error){L.err=r.error.message;schedule();return}
   L.err='';
-  D.posts=r.data.map(x=>({id:x.id,uid:x.user_id,t:x.kind,text:x.body||'',bg:x.bg||0,path:x.media_path||'',ts:Date.parse(x.created_at)}));
+  const fresh=r.data.map(x=>({id:x.id,uid:x.user_id,t:x.kind,text:x.body||'',bg:x.bg||0,path:x.media_path||'',ts:Date.parse(x.created_at)}));
+  const have=new Set(fresh.map(p=>p.id));
+  D.posts=fresh.concat(D.posts.filter(p=>p.x&&!have.has(p.id))).sort((a,b)=>b.ts-a.ts);
   L.posts=true;needProfiles();schedule();
 }
 async function loadLikes(){
@@ -678,7 +707,7 @@ function subscribe(){
 
 /* ---------- rendu ---------- */
 function mediaHtml(p){
-  if(p.t==='text')return `<div class="media text" style="background:${BG[(p.bg||0)%BG.length]}"><p>${esc(p.text)}</p></div>`;
+  if(p.t==='text')return `<div class="media text" style="background:${BG[(p.bg||0)%BG.length]}"><p>${tagify(p.text)}</p></div>`;
   if(!p.path)return '';
   const u=esc(postUrl(p.path));
   if(p.t==='photo')return `<div class="media photo" style="background:var(--surface2)"><img loading="lazy" src="${u}" alt="Photo publiée"></div>`;
@@ -691,9 +720,9 @@ function likeBtn(p,cls){
 function pSlots(p){
   const f=D.follows.has(uid+'>'+p.uid),cm=(D.comments[p.id]||[]).length,mine=p.uid===uid;
   return {
-    h:`<div class="post-h">${av(p.uid)}<div class="who"><b>${nameHtml(p.uid)}</b><span>${titleOf(p.uid)?esc(titleOf(p.uid))+' · ':''}${esc(rel(p.ts))}</span></div>${mine?`<button class="follow on" data-act="delpost" data-id="${esc(p.id)}">Supprimer</button>`:`<button class="follow ${f?'on':''}" data-act="follow" data-u="${esc(p.uid)}">${f?'Abonné':"S'abonner"}</button>`}</div>`,
+    h:`<div class="post-h"><button class="plink" data-act="profile" data-u="${esc(p.uid)}">${av(p.uid)}<div class="who"><b>${nameHtml(p.uid)}</b><span>${titleOf(p.uid)?esc(titleOf(p.uid))+' · ':''}${esc(rel(p.ts))}</span></div></button>${mine?`<button class="follow on" data-act="delpost" data-id="${esc(p.id)}">Supprimer</button>`:`<button class="follow ${f?'on':''}" data-act="follow" data-u="${esc(p.uid)}">${f?'Abonné':"S'abonner"}</button>`}</div>`,
     m:mediaHtml(p),
-    c:p.t!=='text'&&p.text?`<p class="cap">${esc(p.text)}</p>`:'',
+    c:p.t!=='text'&&p.text?`<p class="cap">${tagify(p.text)}</p>`:'',
     a:`<div class="acts">${likeBtn(p,'act')}<button class="act" data-act="comment" data-id="${esc(p.id)}" aria-label="Commenter">${ico('chat')}<span>${cm}</span></button><button class="act" data-act="share" data-id="${esc(p.id)}" aria-label="Partager">${ico('share')}</button></div>`
   };
 }
@@ -701,7 +730,7 @@ function vSlots(p){
   const f=D.follows.has(uid+'>'+p.uid),cm=(D.comments[p.id]||[]).length;
   return {
     m:p.path?`<video src="${esc(postUrl(p.path))}" loop muted playsinline preload="metadata"></video>`:'',
-    i:`<b>${nameHtml(p.uid)}</b><p>${esc(p.text||'')}</p><small>${esc(rel(p.ts))}</small>`,
+    i:`<b data-act="profile" data-u="${esc(p.uid)}">${nameHtml(p.uid)}</b><p>${tagify(p.text||'')}</p><small>${esc(rel(p.ts))}</small>`,
     r:`${p.uid===uid?'':`<button class="vbtn" data-act="follow" data-u="${esc(p.uid)}" aria-label="S'abonner">${av(p.uid,34)}<span>${f?'Abonné':'Suivre'}</span></button>`}${likeBtn(p,'vbtn').replace('<svg class="ico"','<svg class="ico" style="fill:currentColor"')}<button class="vbtn" data-act="comment" data-id="${esc(p.id)}" aria-label="Commenter">${ico('chat')}<span>${cm}</span></button><button class="vbtn" data-act="share" data-id="${esc(p.id)}" aria-label="Partager">${ico('share')}<span>Partager</span></button>`
   };
 }
@@ -742,20 +771,20 @@ function emptyText(){
   return 'Rien ici pour l’instant. Publie le premier contenu avec le bouton +.';
 }
 const ALB={photo:{title:'Album photos',empty:'Aucune photo pour l’instant. Publie une photo avec le bouton +.',ic:'img'},video:{title:'Album vidéos',empty:'Aucune vidéo pour l’instant. Publie une vidéo avec le bouton +.',ic:'play'}};
-function albumCard(k,list){
+function albumCard(k,list,u){
   const a=ALB[k],f=list[0];
   const cv=f?(k==='photo'?`<img loading="lazy" src="${esc(postUrl(f.path))}" alt="">`:`<video src="${esc(postUrl(f.path))}#t=0.1" preload="metadata" muted playsinline></video>`):ico(a.ic);
-  return `<button class="album" data-act="album" data-k="${k}" aria-label="${a.title}"><div class="cv">${cv}</div><div class="lab"><b>${a.title}</b><span>${list.length} ${k==='photo'?(list.length>1?'photos':'photo'):(list.length>1?'vidéos':'vidéo')}</span></div></button>`;
+  return `<button class="album" data-act="album" data-k="${k}" data-u="${esc(u||uid)}" aria-label="${a.title}"><div class="cv">${cv}</div><div class="lab"><b>${a.title}</b><span>${list.length} ${k==='photo'?(list.length>1?'photos':'photo'):(list.length>1?'vidéos':'vidéo')}</span></div></button>`;
 }
-function albumList(k){return D.posts.filter(p=>p.uid===uid&&p.t===k&&p.path)}
-function albumSheet(k){
-  curAlbum={k,id:null};const a=ALB[k],l=albumList(k);
+function albumList(k,u){return D.posts.filter(p=>p.uid===(u||uid)&&p.t===k&&p.path)}
+function albumSheet(k,u){
+  u=u||uid;curAlbum={k,u,id:null};const a=ALB[k],l=albumList(k,u);
   openSheet(`<h2>${a.title}</h2>`+(l.length?`<div class="agrid">${l.map(p=>`<button class="at" data-act="albumitem" data-id="${esc(p.id)}" aria-label="Ouvrir">${k==='photo'?`<img loading="lazy" src="${esc(postUrl(p.path))}" alt="">`:`<video src="${esc(postUrl(p.path))}#t=0.1" preload="metadata" muted playsinline></video><span class="pl">▶</span>`}</button>`).join('')}</div>`:`<div class="empty" style="margin-top:10px">${a.empty}</div>`));
 }
 function albumItem(id){
   const p=byId(id);if(!p||!curAlbum)return;curAlbum.id=id;
   const l=likeInfo(id),cm=(D.comments[id]||[]).length;
-  $('#sheetBody').innerHTML=`<div class="aview"><div class="row" style="justify-content:space-between"><button class="btn ghost" data-act="albumback" style="padding:8px 14px">Retour</button><small style="color:var(--muted)">${esc(rel(p.ts))}</small></div>${mediaHtml(p)}${p.text?`<p class="cap">${esc(p.text)}</p>`:''}<div class="row" style="gap:14px;color:var(--muted);margin:6px 0">♥ ${fmt(l.n)} · 💬 ${cm}</div><button class="btn ghost" data-act="delpost" data-id="${esc(id)}">Supprimer</button></div>`;
+  $('#sheetBody').innerHTML=`<div class="aview"><div class="row" style="justify-content:space-between"><button class="btn ghost" data-act="albumback" style="padding:8px 14px">Retour</button><small style="color:var(--muted)">${esc(rel(p.ts))}</small></div>${mediaHtml(p)}${p.text?`<p class="cap">${tagify(p.text)}</p>`:''}<div class="row" style="gap:14px;color:var(--muted);margin:6px 0">♥ ${fmt(l.n)} · 💬 ${cm}</div>${p.uid===uid?`<button class="btn ghost" data-act="delpost" data-id="${esc(id)}">Supprimer</button>`:''}</div>`;
 }
 function renderAll(){
   head();
@@ -772,34 +801,122 @@ function renderAll(){
   const bad=[['Série de 7',curStreak()>=7],['Niveau 5',lvl>=5],['Créateur',mine.length>0]];
   setHtml($('#meTop'),'me',`<div class="me"><button class="avbtn" data-act="avatar" aria-label="Changer ma photo">${av(uid,84)}<span class="cam">${ico('cam')}</span></button><h2>${nameHtml(uid)}</h2>${titleOf(uid)?`<span class="pill">${esc(titleOf(uid))}</span>`:''}<span style="color:var(--muted)">Niveau ${lvl}</span><button class="btn ghost" data-act="rename" style="margin-top:8px;padding:8px 16px">Modifier mon nom</button>${D.badges[uid]==='founder'?'<button class="btn" data-act="admin" style="margin-top:8px;padding:8px 16px">Tableau de bord</button>':''}</div>
   <div class="stats"><div class="stat"><b>${mine.length}</b><span>Publications</span></div><div class="stat"><b>${fans}</b><span>Abonnés</span></div><div class="stat"><b>${fol}</b><span>Abonnements</span></div></div>
-  <div class="albums">${albumCard('photo',myPh)}${albumCard('video',myVd)}</div>
+  <div class="albums">${albumCard('photo',myPh,uid)}${albumCard('video',myVd,uid)}</div>
   <div class="badges">${bad.map(b=>`<span class="bd ${b[1]?'':'lock'}">${b[0]}${b[1]?'':' · à débloquer'}</span>`).join('')}</div>`);
   $('#mineEmpty').hidden=mine.length>0;
   reconcile($('#mine'),mine,'p');
   if(openSheetFor&&$('#cmlist'))fillComments(openSheetFor);
+  if(view==='user'&&profUser)renderUser();
+  const da=$('#delAcctBtn');if(da)da.hidden=D.badges[uid]==='founder';
   renderMsgs();renderStories();renderInstall();renderBell();
 }
 let rq=0;function schedule(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;if(uid)renderAll()})}
 
 /* ---------- navigation ---------- */
 const TABS=[['feed','home','Accueil'],['video','play','Vidéos'],['photo','img','Photos'],['msgs','chat','Messages'],['me','user','Profil']];
-const VIEWS=['feed','video','photo','msgs','chat','me','create','admin'];
+const VIEWS=['feed','video','photo','msgs','chat','me','create','admin','user'];
 $('#nav').innerHTML=TABS.map(t=>`<button class="nb" data-view="${t[0]}" aria-label="${t[2]}">${ico(t[1])}<span>${t[2]}</span></button>`).join('');
 $('#fab').innerHTML=ico('plus');$('#attachBtn').innerHTML=ico('clip');$('#recBtn').innerHTML=ico('mic');$('#sendBtn').innerHTML=ico('send');$('#backBtn').innerHTML=ico('back');
 function go(v){
   view=v;
   if(v!=='chat')chatWith=null;
   VIEWS.forEach(n=>{$('#v-'+n).hidden=n!==v});
-  const tab=v==='chat'?'msgs':v==='admin'?'me':v;
+  const tab=v==='chat'?'msgs':v==='admin'?'me':v==='user'?(profFrom==='msgs'?'msgs':'feed'):v;
   document.querySelectorAll('.nb').forEach(b=>b.setAttribute('aria-current',b.dataset.view===tab?'page':'false'));
   document.body.classList.toggle('inchat',v==='chat');
-  $('#fab').hidden=(v==='chat'||v==='create'||v==='admin');
+  $('#fab').hidden=(v==='chat'||v==='create'||v==='admin'||v==='user');
   document.querySelectorAll('video').forEach(x=>{if(!x.closest('#vfeed'))x.pause()});
   scrollTo({top:0});
 }
 
 /* ---------- feuilles ---------- */
 function openSheet(html){$('#sheetBody').innerHTML=html;$('#shade').classList.add('open');requestAnimationFrame(()=>$('#sheet').classList.add('open'))}
+let profUser=null,profFrom='feed',sTimer=0;
+const HT=/#[\p{L}\p{N}_]{2,30}/gu;
+function tagify(raw){let out='',last=0;String(raw).replace(HT,(m,off)=>{out+=esc(raw.slice(last,off))+`<a class="ht" data-act="tag" data-t="${esc(m)}">${esc(m)}</a>`;last=off+m.length;return m});return out+esc(String(raw).slice(last))}
+function mergePosts(rows){
+  const m=new Map(D.posts.map(p=>[p.id,p]));
+  rows.forEach(r=>{const old=m.get(r.id);m.set(r.id,{id:r.id,uid:r.user_id,t:r.kind,text:r.body||'',bg:r.bg||0,path:r.media_path||'',ts:Date.parse(r.created_at),x:old?old.x:1})});
+  D.posts=[...m.values()].sort((a,b)=>b.ts-a.ts);needProfiles();schedule();
+}
+const PCOLS='id,user_id,kind,body,bg,media_path,created_at';
+async function loadUserPosts(u){
+  const r=await sb.from('posts').select(PCOLS).eq('user_id',u).order('created_at',{ascending:false}).limit(200);
+  if(!r.error)mergePosts(r.data);
+}
+function openProfile(u){
+  if(!u)return;
+  if(u===uid){go('me');return}
+  if(view!=='user')profFrom=view==='chat'?'msgs':view;
+  profUser=u;go('user');renderUser();
+  guarded('pu'+u,()=>loadUserPosts(u));
+}
+function renderUser(){
+  const u=profUser;if(!u)return;
+  const posts=D.posts.filter(p=>p.uid===u),f=D.follows.has(uid+'>'+u);
+  const fol=[...D.follows].filter(k=>k.startsWith(u+'>')).length,fans=[...D.follows].filter(k=>k.endsWith('>'+u)).length;
+  setHtml($('#uTop'),'utop',`<div class="me">${av(u,84)}<h2>${nameHtml(u)}</h2>${titleOf(u)?`<span class="pill">${esc(titleOf(u))}</span>`:''}<div class="row" style="gap:8px;margin-top:8px;justify-content:center"><button class="btn ${f?'ghost':''}" data-act="follow" data-u="${esc(u)}" style="padding:8px 16px">${f?'Abonné':'S’abonner'}</button><button class="btn ghost" data-act="openchat" data-u="${esc(u)}" style="padding:8px 16px">Écrire</button></div></div>
+  <div class="stats"><div class="stat"><b>${posts.length}</b><span>Publications</span></div><div class="stat"><b>${fans}</b><span>Abonnés</span></div><div class="stat"><b>${fol}</b><span>Abonnements</span></div></div>
+  <div class="albums">${albumCard('photo',albumList('photo',u),u)}${albumCard('video',albumList('video',u),u)}</div>`);
+  $('#uEmpty').hidden=posts.length>0;
+  reconcile($('#uPosts'),posts,'p');
+}
+/* recherche */
+function trending(){
+  const m=new Map();
+  D.posts.forEach(p=>(p.text.match(HT)||[]).forEach(t=>{const k=t.toLowerCase();m.set(k,(m.get(k)||0)+1)}));
+  return [...m].sort((a,b)=>b[1]-a[1]).slice(0,10);
+}
+function searchSheet(q){
+  openSheet(`<h2>Rechercher</h2><input class="search" id="sIn" placeholder="Une personne, un mot ou #hashtag" aria-label="Rechercher" autocomplete="off" value="${esc(q||'')}"><div id="sRes"></div>`);
+  const inp=$('#sIn');
+  const row=(u,sub)=>`<button class="conv" data-act="profile" data-u="${esc(u)}" style="margin-top:8px">${av(u,40)}<div class="who"><b>${nameHtml(u)}</b>${sub?`<span>${esc(sub)}</span>`:''}</div></button>`;
+  const draw=()=>{
+    const v=inp.value.trim(),lq=v.toLowerCase(),box=$('#sRes');if(!box)return;
+    if(!v){
+      const tr=trending();
+      box.innerHTML=(tr.length?`<div class="sect">Tendances</div><div class="badges" style="justify-content:flex-start">${tr.map(t=>`<button class="bd" data-act="tag" data-t="${esc(t[0])}">${esc(t[0])} · ${t[1]}</button>`).join('')}</div>`:'')+
+        `<div class="sect">Personnes</div>`+Object.keys(D.profiles).filter(u=>u!==uid).slice(0,8).map(u=>row(u)).join('');
+      return;
+    }
+    const people=lq[0]==='#'?[]:Object.keys(D.profiles).filter(u=>u!==uid&&D.profiles[u].toLowerCase().includes(lq)).slice(0,8);
+    const posts=D.posts.filter(p=>p.text&&p.text.toLowerCase().includes(lq)).slice(0,20);
+    box.innerHTML=(people.length?`<div class="sect">Personnes</div>`+people.map(u=>row(u)).join(''):'')+
+      (posts.length?`<div class="sect">Publications</div>`+posts.map(p=>row(p.uid,p.text.slice(0,90))).join(''):'')+
+      (!people.length&&!posts.length?'<div class="empty" style="margin-top:10px">Aucun résultat.</div>':'');
+  };
+  const remote=async()=>{
+    const v=inp.value.trim().replace(/[%_,()]/g,'');if(v.length<2)return;
+    let r;try{r=await sb.from('posts').select(PCOLS).ilike('body','%'+v+'%').order('created_at',{ascending:false}).limit(30)}catch(x){return}
+    if(!r.error&&r.data.length){mergePosts(r.data);if($('#sIn')&&$('#sIn').value.trim().replace(/[%_,()]/g,'')===v)draw()}
+  };
+  inp.addEventListener('input',()=>{draw();clearTimeout(sTimer);sTimer=setTimeout(remote,350)});
+  draw();if(q)remote();
+}
+/* thème */
+function themeMode(){try{const t=localStorage.getItem('nv-theme');return t==='light'||t==='dark'?t:'auto'}catch(e){return 'auto'}}
+function updateThemeBtn(){const m=themeMode(),b=$('#themeBtn');if(b)b.textContent='Thème : '+(m==='auto'?'Auto':m==='light'?'Clair':'Sombre')}
+function cycleTheme(){
+  const n={auto:'light',light:'dark',dark:'auto'}[themeMode()];
+  try{if(n==='auto')localStorage.removeItem('nv-theme');else localStorage.setItem('nv-theme',n)}catch(e){}
+  if(n==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',n);
+  updateThemeBtn();
+}
+/* conditions + suppression du compte */
+function termsSheet(){
+  openSheet(`<h2>Conditions et confidentialité</h2><div class="legal">
+  <h3>Qui nous sommes</h3><p>Nuvalk est un réseau social créé et géré par son fondateur. En créant un compte, tu acceptes ces règles.</p>
+  <h3>Âge minimum</h3><p>Tu dois avoir au moins 13 ans pour utiliser Nuvalk.</p>
+  <h3>Les données que nous gardons</h3><p>Ton adresse e-mail, ton nom, ta photo de profil, tes publications, stories, commentaires, j’aime, abonnements, ainsi que tes messages privés et les fichiers que tu envoies. Elles sont stockées sur les serveurs de notre prestataire d’hébergement (Supabase). Nous ne vendons pas tes données.</p>
+  <h3>Messages privés</h3><p>Seules les deux personnes de la conversation les voient. Ils ne sont pas affichés dans le tableau de bord du fondateur.</p>
+  <h3>Règles de la communauté</h3><p>Interdits : les contenus illégaux, la haine, le harcèlement, les menaces, la pornographie, toute image sexuelle de mineurs, l’usurpation d’identité et le spam. Tu es responsable de ce que tu publies et tu dois avoir le droit de le partager.</p>
+  <h3>Modération</h3><p>Le fondateur peut supprimer un contenu ou suspendre un compte qui ne respecte pas ces règles.</p>
+  <h3>Supprimer ton compte</h3><p>Dans Profil, touche « Supprimer mon compte ». Ton profil, tes publications, stories, abonnements et messages sont supprimés définitivement. Les messages que tu as envoyés disparaissent aussi chez les personnes concernées.</p>
+  <h3>Contact</h3><p>Écris au fondateur directement sur Nuvalk.</p></div>`);
+}
+function delAcctSheet(){
+  openSheet(`<h2>Supprimer mon compte</h2><p style="color:var(--muted)">Ton profil, tes publications, stories, abonnements et messages seront supprimés définitivement. Cette action ne peut pas être annulée.</p><input class="search" id="delIn" placeholder="Écris SUPPRIMER pour confirmer" autocomplete="off"><button class="btn" data-act="delacct" style="background:#c0392b;color:#fff;width:100%">Supprimer définitivement</button>`);
+}
 let curAlbum=null;
 /* ---------- tableau de bord fondateur ---------- */
 let AD=null,adQ='';
@@ -857,7 +974,7 @@ async function guarded(key,fn){
 }
 function errText(e){
   const m=String((e&&e.message)||e||'');
-  if(/compte est suspendu|réservé au fondateur/.test(m))return m.replace(/\s*\(.*$/,'').replace(/^.*?(Ton compte|Accès)/,'$1');
+  if(/compte est suspendu|réservé au fondateur|fondateur ne peut/.test(m))return m.replace(/\s*\(.*$/,'').replace(/^.*?(Ton compte|Accès)/,'$1');
   if(/demande de message|accepte ta demande|écrire à toi/.test(m))return m.replace(/^.*?(Cette personne|Attends|Tu ne|Le premier)/,'$1').replace(/\s*\(.*$/,'');
   const d=(' ('+m.replace(/\s+/g,' ').slice(0,90)+')');
   if(/payload too large|exceeded|too large/i.test(m))return 'Fichier trop lourd'+d;
@@ -868,7 +985,7 @@ function errText(e){
 
 function fillComments(id){
   const l=D.comments[id]||[];
-  $('#cmlist').innerHTML=l.length?l.map(c=>`<div class="cm">${av(c.uid,34)}<div><small>${nameHtml(c.uid)} · ${esc(rel(c.ts))}</small><p>${esc(c.text)}</p></div></div>`).join(''):'<div class="empty">Sois le premier à commenter (+5 XP).</div>';
+  $('#cmlist').innerHTML=l.length?l.map(c=>`<div class="cm">${av(c.uid,34)}<div><small><span data-act="profile" data-u="${esc(c.uid)}" style="font-weight:700;color:var(--fg)">${nameHtml(c.uid)}</span> · ${esc(rel(c.ts))}</small><p>${esc(c.text)}</p></div></div>`).join(''):'<div class="empty">Sois le premier à commenter (+5 XP).</div>';
 }
 function commentSheet(id){
   openSheetFor=id;
@@ -965,8 +1082,19 @@ document.addEventListener('click',e=>{
     guarded('del'+id,async()=>{
       const r=await sb.from('posts').delete().eq('id',id);
       if(r.error)throw r.error;
-      D.posts=D.posts.filter(p=>p.id!==id);schedule();toast('Publication supprimée');if(curAlbum)albumSheet(curAlbum.k);
+      D.posts=D.posts.filter(p=>p.id!==id);schedule();toast('Publication supprimée');if(curAlbum)albumSheet(curAlbum.k,curAlbum.u);
     });
+  }
+  else if(a==='profile'){closeSheet();openProfile(b.dataset.u)}
+  else if(a==='uback')go(profFrom&&profFrom!=='user'?profFrom:'feed');
+  else if(a==='search')searchSheet('');
+  else if(a==='tag'){const t=b.dataset.t,i=$('#sIn');if(i&&$('#sheet').classList.contains('open')){i.value=t;i.dispatchEvent(new Event('input'))}else searchSheet(t)}
+  else if(a==='theme')cycleTheme();
+  else if(a==='terms'){e.preventDefault();termsSheet()}
+  else if(a==='delacctsheet')delAcctSheet();
+  else if(a==='delacct'){
+    const i=$('#delIn');if(!i||i.value.trim().toUpperCase()!=='SUPPRIMER'){toast('Écris SUPPRIMER pour confirmer');return}
+    guarded('delacct',async()=>{const r=await sb.rpc('delete_my_account');if(r.error)throw r.error;try{await sb.auth.signOut()}catch(x){}location.reload()});
   }
   else if(a==='admin'){go('admin');guarded('adm',loadAdmin)}
   else if(a==='adrefresh')guarded('adm',loadAdmin);
@@ -975,9 +1103,9 @@ document.addEventListener('click',e=>{
   else if(a==='adban'){const u=b.dataset.u,v=b.dataset.v==='1';if(v&&!confirm('Suspendre ce compte ? Il ne pourra plus publier, commenter ni écrire.'))return;closeSheet();guarded('adn'+u,()=>adRpc('admin_set_ban',{target:u,flag:v},v?'Compte suspendu':'Compte réactivé'))}
   else if(a==='addelposts'){const u=b.dataset.u;if(!confirm('Supprimer toutes les publications de cette personne ?'))return;closeSheet();guarded('adx'+u,()=>adRpc('admin_delete_user_posts',{target:u},'Publications supprimées'))}
   else if(a==='adpost'){const i=b.dataset.id;if(!confirm('Supprimer cette publication ?'))return;guarded('adp'+i,()=>adRpc('admin_delete_post',{pid:i},'Publication supprimée'))}
-  else if(a==='album')albumSheet(b.dataset.k);
+  else if(a==='album')albumSheet(b.dataset.k,b.dataset.u);
   else if(a==='albumitem')albumItem(b.dataset.id);
-  else if(a==='albumback'){if(curAlbum)albumSheet(curAlbum.k)}
+  else if(a==='albumback'){if(curAlbum)albumSheet(curAlbum.k,curAlbum.u)}
   else if(a==='openchat'){closeSheet();openChat(b.dataset.u)}
   else if(a==='newchat')peopleSheet();
   else if(a==='acceptchat'){const o=chatWith;if(o)guarded('ac'+o,()=>answerChat(o,'accepted'))}
@@ -1000,7 +1128,7 @@ document.addEventListener('click',e=>{
 });
 let lastTap=0,tapT=0;
 $('#vfeed').addEventListener('pointerup',e=>{
-  if(e.target.closest('button'))return;
+  if(e.target.closest('button,[data-act]'))return;
   const c=e.target.closest('.vcard');if(!c)return;
   const now=Date.now();
   if(now-lastTap<320){
@@ -1031,6 +1159,7 @@ $('#file').addEventListener('change',e=>{
   const kind=f.type.startsWith('video/')?'video':f.type.startsWith('image/')?'photo':null;
   if(!kind){toast('Choisis une photo ou une vidéo');clearChosen();return}
   if(f.size>MAXBYTES){toast('Fichier trop lourd (50 Mo maximum)');clearChosen();return}
+  if(kind==='video'&&f.size>25*1024*1024)toast('Vidéo lourde : l’envoi peut être long. Filme en qualité plus basse pour économiser de l’espace.');
   clearChosen();
   chosen={file:f,kind,url:URL.createObjectURL(f)};
   if(kind==='photo'){$('#prev').src=chosen.url;$('#prev').hidden=false}else{$('#pvid').src=chosen.url;$('#pvid').hidden=false}
@@ -1044,8 +1173,10 @@ $('#publish').addEventListener('click',()=>{
     try{
       let path=null;
       if(chosen){
-        path=uid+'/'+Date.now()+'_'+rnd()+'.'+extOf(chosen.file);
-        const up=await sb.storage.from('posts').upload(path,chosen.file,{contentType:chosen.file.type||'application/octet-stream',upsert:false});
+        let body=chosen.file,ext=extOf(chosen.file),ct=chosen.file.type||'application/octet-stream';
+        if(chosen.kind==='photo'&&chosen.file.size>200000&&!/gif|svg/i.test(ct)){const sh=await shrink(chosen.file,1600,.82);if(sh&&sh!==chosen.file&&sh.size<chosen.file.size){body=sh;ext='jpg';ct='image/jpeg'}}
+        path=uid+'/'+Date.now()+'_'+rnd()+'.'+ext;
+        const up=await sb.storage.from('posts').upload(path,body,{contentType:ct,upsert:false});
         if(up.error)throw up.error;
       }
       const row={kind:chosen?chosen.kind:'text',body:text||null,bg:bg};
@@ -1105,7 +1236,7 @@ function msgBody(x){
 }
 function renderChat(){
   const o=chatWith;if(!o)return;
-  setHtml($('#chatWho'),'chatwho',`${av(o,38)}<div class="who"><b>${nameHtml(o)}</b></div>`);
+  setHtml($('#chatWho'),'chatwho',`<button class="plink" data-act="profile" data-u="${esc(o)}">${av(o,38)}<div class="who"><b>${nameHtml(o)}</b></div></button>`);
   const list=D.msgs.filter(x=>(x.from===o&&x.to===uid)||(x.from===uid&&x.to===o));
   const st=chatState(o);const fn=esc(nm(o).split(' ')[0]);
   const NOTE={new:`Ton premier message sera envoyé comme demande. ${fn} devra l’accepter avant que vous puissiez discuter. Envoie d’abord un message texte.`,
@@ -1184,9 +1315,10 @@ function sendFile(f){
   const to=chatWith;
   guarded('sf'+Date.now(),async()=>{
     toast('Envoi en cours…');
-    const path=uid+'/'+to+'/'+Date.now()+'_'+rnd()+'.'+ext;
-    const ct=t||AUDMIME[ext]||'application/octet-stream';
-    const up=await sb.storage.from('chat').upload(path,f,{contentType:ct,upsert:false});
+    let body=f,ex=ext,ct=t||AUDMIME[ext]||'application/octet-stream';
+    if(kind==='photo'&&f.size>200000&&!/gif|svg/i.test(ct)){const sh=await shrink(f,1600,.82);if(sh&&sh!==f&&sh.size<f.size){body=sh;ex='jpg';ct='image/jpeg'}}
+    const path=uid+'/'+to+'/'+Date.now()+'_'+rnd()+'.'+ex;
+    const up=await sb.storage.from('chat').upload(path,body,{contentType:ct,upsert:false});
     if(up.error)throw up.error;
     await sendMsg({kind,media_path:path,body:kind==='file'?(f.name||'Document').slice(0,200):null});
   });
@@ -1456,7 +1588,7 @@ function notifSheet(){
     sb.from('notifications').update({seen:true}).in('id',ids).then(()=>{});
   }
 }
-$('#chipBell').innerHTML=ico('bell');
+$('#chipBell').innerHTML=ico('bell');$('#chipSearch').innerHTML=ico('search');
 $('#chipBell').addEventListener('click',notifSheet);
 
 /* ---------- changer de nom ---------- */
@@ -1508,12 +1640,16 @@ function setMode(m){
   $('#aBtn').textContent=m==='signup'?'Créer mon compte':'Se connecter';
   $('#aPass').autocomplete=m==='signup'?'new-password':'current-password';
   $('#aErr').hidden=true;
+  $('#aTermsRow').hidden=m!=='signup';$('#aForgot').hidden=m!=='login';
 }
 $('#tabLogin').addEventListener('click',()=>setMode('login'));
 $('#tabSignup').addEventListener('click',()=>setMode('signup'));
 function authErr(m,ok){const e=$('#aErr');e.textContent=m;e.hidden=false;e.classList.toggle('good',!!ok)}
 function authMsg(e){
   const m=String((e&&e.message)||'');
+  if(/not confirmed/i.test(m))return 'Confirme d’abord ton adresse e-mail : ouvre le message que nous t’avons envoyé.';
+  if(/sending|smtp/i.test(m))return 'L’e-mail n’a pas pu être envoyé. Réessaie plus tard.';
+  if(/email rate|over_email/i.test(m))return 'Trop d’e-mails envoyés. Réessaie dans une heure.';
   if(/invalid login/i.test(m))return 'E-mail ou mot de passe incorrect.';
   if(/already registered|already been registered/i.test(m))return 'Cette adresse e-mail est déjà utilisée.';
   if(/password/i.test(m)&&/6|short|least/i.test(m))return 'Mot de passe : 6 caractères minimum.';
@@ -1527,6 +1663,7 @@ $('#authForm').addEventListener('submit',async e=>{
   if(!sb){authErr('Impossible de joindre le serveur. Vérifie ta connexion Internet.');return}
   const email=$('#aEmail').value.trim(),password=$('#aPass').value,name=$('#aName').value.trim();
   if(mode==='signup'&&(name.length<2||name.length>40)){authErr('Ton nom doit avoir entre 2 et 40 caractères.');return}
+  if(mode==='signup'&&!$('#aTerms').checked){authErr('Coche la case pour accepter les conditions.');return}
   const btn=$('#aBtn');btn.disabled=true;$('#aErr').hidden=true;
   try{
     if(mode==='signup'){
@@ -1543,6 +1680,24 @@ $('#authForm').addEventListener('submit',async e=>{
   finally{btn.disabled=false}
 });
 
+function showRecovery(){
+  $('#auth').hidden=false;$('#app').hidden=true;$('#authForm').hidden=true;document.querySelector('.seg').hidden=true;$('#recForm').hidden=false;
+}
+$('#aForgot').addEventListener('click',async()=>{
+  if(!sb)return;const email=$('#aEmail').value.trim();
+  if(!email){authErr('Écris d’abord ton adresse e-mail dans le champ ci-dessus.');return}
+  const r=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+  if(r.error)authErr(authMsg(r.error));
+  else authErr('Si ce compte existe, un e-mail vient d’être envoyé. Ouvre le lien qu’il contient.',true);
+});
+$('#recForm').addEventListener('submit',async e=>{
+  e.preventDefault();const er=$('#rErr');er.hidden=true;const pw=$('#rPass').value;
+  if(pw.length<6){er.textContent='6 caractères minimum.';er.hidden=false;return}
+  const r=await sb.auth.updateUser({password:pw});
+  if(r.error){er.textContent=/session/i.test(r.error.message)?'Le lien a expiré. Redemande un e-mail avec « Mot de passe oublié ».':authMsg(r.error);er.hidden=false;return}
+  window.__rec=false;try{history.replaceState(null,'',location.pathname)}catch(x){}
+  $('#recForm').hidden=true;start(r.data.user);
+});
 let started=false;
 async function start(user){
   if(started)return;started=true;
@@ -1554,12 +1709,13 @@ async function start(user){
   setInterval(()=>{if(document.visibilityState==='visible')schedule()},60000);
 }
 (async function boot(){
-  syncComposer();setMode('login');
+  syncComposer();setMode('login');updateThemeBtn();
   if(!sb){$('#auth').hidden=false;authErr('Impossible de charger la connexion. Vérifie ta connexion Internet et recharge la page.');return}
+  sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')showRecovery();if(ev==='SIGNED_OUT'&&started)location.reload()});
   const r=await sb.auth.getSession();
-  if(r.data&&r.data.session)start(r.data.session.user);
+  if(window.__rec)showRecovery();
+  else if(r.data&&r.data.session)start(r.data.session.user);
   else $('#auth').hidden=false;
-  sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&started)location.reload()});
 })();
 })();
 
