@@ -161,6 +161,18 @@ textarea{width:100%;min-height:130px;resize:vertical;background:var(--surface2);
 .at img,.at video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
 .at .pl{position:absolute;right:5px;bottom:5px;background:rgba(0,0,0,.55);color:#fff;border-radius:999px;width:22px;height:22px;display:grid;place-items:center;font-size:10px}
 .aview .media{margin:10px 0}.aview .media img,.aview .media video{width:100%;max-height:60vh;object-fit:contain;border-radius:12px;display:block}
+.astats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.astats .stat span{font-size:12px;color:var(--muted)}
+.achart{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
+.achart h3{margin:0 0 8px;font-size:13px;color:var(--muted);font-weight:700}
+.bars{display:flex;align-items:flex-end;gap:3px;height:70px}
+.bars i{flex:1;background:var(--accent);border-radius:3px 3px 0 0;min-height:2px;opacity:.85}
+.bars i.z{background:var(--line);opacity:1}
+.blab{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}
+.arow{display:flex;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px;margin-top:8px}
+.arow .who{flex:1;min-width:0}.arow .who b{display:block}.arow .who span{display:block;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arow .btn{padding:7px 12px;font-size:13px;flex:none}
+.tag{display:inline-block;font-size:11px;font-weight:800;border-radius:999px;padding:2px 8px;background:#f6d5d5;color:#8a1f1f;margin-left:6px}
 .sect{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px}
 .empty{color:var(--muted);text-align:center;padding:26px 10px;border:1px dashed var(--line);border-radius:16px}
 
@@ -372,6 +384,11 @@ body.instory{overflow:hidden}
         <button class="btn" id="publish">Publier et gagner 20 XP</button>
         <button class="btn ghost" data-view="feed">Annuler</button>
       </div>
+    </section>
+    <section class="view" id="v-admin" hidden>
+      <div class="mhead"><button class="btn ghost" data-view="me" style="padding:8px 14px">Retour</button><h2>Tableau de bord</h2><button class="btn" data-act="adrefresh" style="padding:8px 14px">Actualiser</button></div>
+      <p style="color:var(--muted);font-size:13px;margin:0 0 6px">Réservé au fondateur. Les messages privés ne sont jamais visibles : seul leur nombre est compté.</p>
+      <div id="adBox"><div class="empty">Chargement…</div></div>
     </section>
     <section class="view" id="v-me" hidden>
       <div id="meTop"></div>
@@ -753,7 +770,7 @@ function renderAll(){
   const lvl=Math.floor(S.xp/LV)+1;
   const myPh=mine.filter(p=>p.t==='photo'&&p.path),myVd=mine.filter(p=>p.t==='video'&&p.path);
   const bad=[['Série de 7',curStreak()>=7],['Niveau 5',lvl>=5],['Créateur',mine.length>0]];
-  setHtml($('#meTop'),'me',`<div class="me"><button class="avbtn" data-act="avatar" aria-label="Changer ma photo">${av(uid,84)}<span class="cam">${ico('cam')}</span></button><h2>${nameHtml(uid)}</h2>${titleOf(uid)?`<span class="pill">${esc(titleOf(uid))}</span>`:''}<span style="color:var(--muted)">Niveau ${lvl}</span><button class="btn ghost" data-act="rename" style="margin-top:8px;padding:8px 16px">Modifier mon nom</button></div>
+  setHtml($('#meTop'),'me',`<div class="me"><button class="avbtn" data-act="avatar" aria-label="Changer ma photo">${av(uid,84)}<span class="cam">${ico('cam')}</span></button><h2>${nameHtml(uid)}</h2>${titleOf(uid)?`<span class="pill">${esc(titleOf(uid))}</span>`:''}<span style="color:var(--muted)">Niveau ${lvl}</span><button class="btn ghost" data-act="rename" style="margin-top:8px;padding:8px 16px">Modifier mon nom</button>${D.badges[uid]==='founder'?'<button class="btn" data-act="admin" style="margin-top:8px;padding:8px 16px">Tableau de bord</button>':''}</div>
   <div class="stats"><div class="stat"><b>${mine.length}</b><span>Publications</span></div><div class="stat"><b>${fans}</b><span>Abonnés</span></div><div class="stat"><b>${fol}</b><span>Abonnements</span></div></div>
   <div class="albums">${albumCard('photo',myPh)}${albumCard('video',myVd)}</div>
   <div class="badges">${bad.map(b=>`<span class="bd ${b[1]?'':'lock'}">${b[0]}${b[1]?'':' · à débloquer'}</span>`).join('')}</div>`);
@@ -766,17 +783,17 @@ let rq=0;function schedule(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;if(
 
 /* ---------- navigation ---------- */
 const TABS=[['feed','home','Accueil'],['video','play','Vidéos'],['photo','img','Photos'],['msgs','chat','Messages'],['me','user','Profil']];
-const VIEWS=['feed','video','photo','msgs','chat','me','create'];
+const VIEWS=['feed','video','photo','msgs','chat','me','create','admin'];
 $('#nav').innerHTML=TABS.map(t=>`<button class="nb" data-view="${t[0]}" aria-label="${t[2]}">${ico(t[1])}<span>${t[2]}</span></button>`).join('');
 $('#fab').innerHTML=ico('plus');$('#attachBtn').innerHTML=ico('clip');$('#recBtn').innerHTML=ico('mic');$('#sendBtn').innerHTML=ico('send');$('#backBtn').innerHTML=ico('back');
 function go(v){
   view=v;
   if(v!=='chat')chatWith=null;
   VIEWS.forEach(n=>{$('#v-'+n).hidden=n!==v});
-  const tab=v==='chat'?'msgs':v;
+  const tab=v==='chat'?'msgs':v==='admin'?'me':v;
   document.querySelectorAll('.nb').forEach(b=>b.setAttribute('aria-current',b.dataset.view===tab?'page':'false'));
   document.body.classList.toggle('inchat',v==='chat');
-  $('#fab').hidden=(v==='chat'||v==='create');
+  $('#fab').hidden=(v==='chat'||v==='create'||v==='admin');
   document.querySelectorAll('video').forEach(x=>{if(!x.closest('#vfeed'))x.pause()});
   scrollTo({top:0});
 }
@@ -784,6 +801,51 @@ function go(v){
 /* ---------- feuilles ---------- */
 function openSheet(html){$('#sheetBody').innerHTML=html;$('#shade').classList.add('open');requestAnimationFrame(()=>$('#sheet').classList.add('open'))}
 let curAlbum=null;
+/* ---------- tableau de bord fondateur ---------- */
+let AD=null,adQ='';
+const dFr=t=>{try{return new Date(t).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})}catch(e){return ''}};
+async function loadAdmin(){
+  if(D.badges[uid]!=='founder')return;
+  const [a,b,c]=await Promise.all([sb.rpc('admin_stats'),sb.rpc('admin_users'),sb.rpc('admin_posts')]);
+  const e=a.error||b.error||c.error;
+  if(e){
+    $('#adBox').innerHTML='<div class="empty">Le tableau de bord n’est pas encore activé sur le serveur. Lance d’abord le SQL du tableau de bord dans Supabase.</div>';
+    throw e;
+  }
+  AD={s:a.data,u:b.data||[],p:c.data||[]};renderAdmin();
+}
+function barsHtml(arr,label){
+  const mx=Math.max(1,...arr.map(x=>+x.n));
+  return `<div class="achart"><h3>${label}</h3><div class="bars">${arr.map(x=>`<i class="${+x.n?'':'z'}" style="height:${Math.max(3,Math.round(70*(+x.n)/mx))}px" title="${esc(x.d)} : ${x.n}"></i>`).join('')}</div><div class="blab"><span>${esc(dFr(arr[0].d))}</span><span>Aujourd’hui</span></div></div>`;
+}
+function adUsersHtml(){
+  const q=adQ.trim().toLowerCase();
+  const l=AD.u.filter(u=>!q||(u.name||'').toLowerCase().includes(q)||(u.email||'').toLowerCase().includes(q));
+  return l.length?l.map(u=>`<div class="arow">${av(u.id,40)}<div class="who"><b>${esc(u.name||'Sans nom')}${u.badge?SHIELD:''}${u.banned?'<span class="tag">Suspendu</span>':''}</b><span>${esc(u.email||'')} · inscrit le ${esc(dFr(u.created_at))} · ${u.posts} publi.</span></div>${u.badge==='founder'?'':`<button class="btn ghost" data-act="aduser" data-u="${esc(u.id)}">Gérer</button>`}</div>`).join(''):'<div class="empty" style="margin-top:8px">Personne ne correspond.</div>';
+}
+function renderAdmin(){
+  if(!AD)return;const s=AD.s;
+  const st=[['Utilisateurs',s.users],['Nouveaux 24 h',s.new24],['Nouveaux 7 j',s.new7],['Actifs 24 h',s.active24],['Suspendus',s.banned],['Demandes en attente',s.pending],['Publications',s.posts],['Photos',s.photos],['Vidéos',s.videos],['J’aime',s.likes],['Commentaires',s.comments],['Abonnements',s.follows],['Stories',s.stories],['Messages (nombre)',s.messages]];
+  $('#adBox').innerHTML=`<div class="astats">${st.map(x=>`<div class="stat"><b>${fmt(+x[1]||0)}</b><span>${x[0]}</span></div>`).join('')}</div>
+  ${barsHtml(s.signups,'Inscriptions, 14 derniers jours')}${barsHtml(s.postsday,'Publications, 14 derniers jours')}
+  <div class="sect">Utilisateurs (${AD.u.length})</div>
+  <input class="search" id="adSearch" placeholder="Chercher par nom ou e-mail" aria-label="Chercher un utilisateur" autocomplete="off" value="${esc(adQ)}">
+  <div id="adUsers">${adUsersHtml()}</div>
+  <div class="sect">Dernières publications</div>
+  <div id="adPosts">${AD.p.length?AD.p.map(x=>`<div class="arow"><div class="who"><b>${esc(nm(x.user_id))} · ${x.kind==='photo'?'Photo':x.kind==='video'?'Vidéo':'Texte'}</b><span>${esc(x.body||'(sans texte)')}</span><span>${esc(dFr(x.created_at))} · ♥ ${x.likes} · 💬 ${x.comments}</span></div><button class="btn ghost" data-act="adpost" data-id="${esc(x.id)}">Supprimer</button></div>`).join(''):'<div class="empty">Aucune publication.</div>'}</div>`;
+  $('#adSearch').addEventListener('input',e=>{adQ=e.target.value;$('#adUsers').innerHTML=adUsersHtml()});
+}
+function adUserSheet(id){
+  const u=AD&&AD.u.find(x=>x.id===id);if(!u)return;
+  openSheet(`<h2>${esc(u.name||'Sans nom')}</h2><p style="color:var(--muted);margin:0 0 10px">${esc(u.email||'')}<br>Inscrit le ${esc(dFr(u.created_at))} · ${u.posts} publication(s)${u.banned?'<br><b>Compte suspendu</b>':''}</p>
+  <div class="stack"><button class="btn ghost" data-act="adbadge" data-u="${esc(id)}" data-v="${u.badge==='verified'?'':'verified'}">${u.badge==='verified'?'Retirer la certification':'Certifier ce compte'}</button>
+  <button class="btn ghost" data-act="adban" data-u="${esc(id)}" data-v="${u.banned?'0':'1'}">${u.banned?'Réactiver le compte':'Suspendre le compte'}</button>
+  <button class="btn ghost" data-act="addelposts" data-u="${esc(id)}">Supprimer toutes ses publications</button></div>`);
+}
+async function adRpc(fn,args,msg){
+  const r=await sb.rpc(fn,args);if(r.error)throw r.error;
+  await Promise.all([loadAdmin(),loadProfiles(),loadPosts()]);toast(msg);
+}
 function closeSheet(){curAlbum=null;$('#sheet').classList.remove('open');$('#shade').classList.remove('open');openSheetFor=null}
 $('#shade').addEventListener('click',closeSheet);
 addEventListener('keydown',e=>{if(e.key==='Escape'){closeSheet();closePicker()}});
@@ -795,6 +857,7 @@ async function guarded(key,fn){
 }
 function errText(e){
   const m=String((e&&e.message)||e||'');
+  if(/compte est suspendu|réservé au fondateur/.test(m))return m.replace(/\s*\(.*$/,'').replace(/^.*?(Ton compte|Accès)/,'$1');
   if(/demande de message|accepte ta demande|écrire à toi/.test(m))return m.replace(/^.*?(Cette personne|Attends|Tu ne|Le premier)/,'$1').replace(/\s*\(.*$/,'');
   const d=(' ('+m.replace(/\s+/g,' ').slice(0,90)+')');
   if(/payload too large|exceeded|too large/i.test(m))return 'Fichier trop lourd'+d;
@@ -905,6 +968,13 @@ document.addEventListener('click',e=>{
       D.posts=D.posts.filter(p=>p.id!==id);schedule();toast('Publication supprimée');if(curAlbum)albumSheet(curAlbum.k);
     });
   }
+  else if(a==='admin'){go('admin');guarded('adm',loadAdmin)}
+  else if(a==='adrefresh')guarded('adm',loadAdmin);
+  else if(a==='aduser')adUserSheet(b.dataset.u);
+  else if(a==='adbadge'){const u=b.dataset.u,v=b.dataset.v;closeSheet();guarded('adb'+u,()=>adRpc('admin_set_badge',{target:u,b:v||null},v?'Compte certifié':'Certification retirée'))}
+  else if(a==='adban'){const u=b.dataset.u,v=b.dataset.v==='1';if(v&&!confirm('Suspendre ce compte ? Il ne pourra plus publier, commenter ni écrire.'))return;closeSheet();guarded('adn'+u,()=>adRpc('admin_set_ban',{target:u,flag:v},v?'Compte suspendu':'Compte réactivé'))}
+  else if(a==='addelposts'){const u=b.dataset.u;if(!confirm('Supprimer toutes les publications de cette personne ?'))return;closeSheet();guarded('adx'+u,()=>adRpc('admin_delete_user_posts',{target:u},'Publications supprimées'))}
+  else if(a==='adpost'){const i=b.dataset.id;if(!confirm('Supprimer cette publication ?'))return;guarded('adp'+i,()=>adRpc('admin_delete_post',{pid:i},'Publication supprimée'))}
   else if(a==='album')albumSheet(b.dataset.k);
   else if(a==='albumitem')albumItem(b.dataset.id);
   else if(a==='albumback'){if(curAlbum)albumSheet(curAlbum.k)}
