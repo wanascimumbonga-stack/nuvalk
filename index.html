@@ -149,6 +149,18 @@ textarea{width:100%;min-height:130px;resize:vertical;background:var(--surface2);
 .badges{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .bd{padding:6px 12px;border-radius:999px;background:var(--surface2);border:1px solid var(--line);font-size:13px;font-weight:700}
 .bd.lock{opacity:.45}
+.albums{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 12px}
+.album{position:relative;aspect-ratio:1/1;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;justify-content:flex-end;text-align:left;padding:0;color:var(--fg)}
+.album .cv{position:absolute;inset:0;display:grid;place-items:center;background:var(--surface2);color:var(--accent)}
+.album .cv img,.album .cv video{width:100%;height:100%;object-fit:cover;display:block}
+.album .cv .ico{width:38px;height:38px}
+.album .lab{position:relative;z-index:1;padding:26px 12px 11px;background:linear-gradient(to top,rgba(10,20,35,.78),rgba(10,20,35,0));color:#fff}
+.album .lab b{display:block;font-size:15px}.album .lab span{font-size:12px;opacity:.9}
+.agrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px;max-height:62vh;overflow:auto}
+.at{position:relative;aspect-ratio:1/1;border-radius:10px;overflow:hidden;background:var(--surface2);padding:0;display:block}
+.at img,.at video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.at .pl{position:absolute;right:5px;bottom:5px;background:rgba(0,0,0,.55);color:#fff;border-radius:999px;width:22px;height:22px;display:grid;place-items:center;font-size:10px}
+.aview .media{margin:10px 0}.aview .media img,.aview .media video{width:100%;max-height:60vh;object-fit:contain;border-radius:12px;display:block}
 .sect{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px}
 .empty{color:var(--muted);text-align:center;padding:26px 10px;border:1px dashed var(--line);border-radius:16px}
 
@@ -712,6 +724,22 @@ function emptyText(){
   if(!L.posts)return 'Chargement…';
   return 'Rien ici pour l’instant. Publie le premier contenu avec le bouton +.';
 }
+const ALB={photo:{title:'Album photos',empty:'Aucune photo pour l’instant. Publie une photo avec le bouton +.',ic:'img'},video:{title:'Album vidéos',empty:'Aucune vidéo pour l’instant. Publie une vidéo avec le bouton +.',ic:'play'}};
+function albumCard(k,list){
+  const a=ALB[k],f=list[0];
+  const cv=f?(k==='photo'?`<img loading="lazy" src="${esc(postUrl(f.path))}" alt="">`:`<video src="${esc(postUrl(f.path))}#t=0.1" preload="metadata" muted playsinline></video>`):ico(a.ic);
+  return `<button class="album" data-act="album" data-k="${k}" aria-label="${a.title}"><div class="cv">${cv}</div><div class="lab"><b>${a.title}</b><span>${list.length} ${k==='photo'?(list.length>1?'photos':'photo'):(list.length>1?'vidéos':'vidéo')}</span></div></button>`;
+}
+function albumList(k){return D.posts.filter(p=>p.uid===uid&&p.t===k&&p.path)}
+function albumSheet(k){
+  curAlbum={k,id:null};const a=ALB[k],l=albumList(k);
+  openSheet(`<h2>${a.title}</h2>`+(l.length?`<div class="agrid">${l.map(p=>`<button class="at" data-act="albumitem" data-id="${esc(p.id)}" aria-label="Ouvrir">${k==='photo'?`<img loading="lazy" src="${esc(postUrl(p.path))}" alt="">`:`<video src="${esc(postUrl(p.path))}#t=0.1" preload="metadata" muted playsinline></video><span class="pl">▶</span>`}</button>`).join('')}</div>`:`<div class="empty" style="margin-top:10px">${a.empty}</div>`));
+}
+function albumItem(id){
+  const p=byId(id);if(!p||!curAlbum)return;curAlbum.id=id;
+  const l=likeInfo(id),cm=(D.comments[id]||[]).length;
+  $('#sheetBody').innerHTML=`<div class="aview"><div class="row" style="justify-content:space-between"><button class="btn ghost" data-act="albumback" style="padding:8px 14px">Retour</button><small style="color:var(--muted)">${esc(rel(p.ts))}</small></div>${mediaHtml(p)}${p.text?`<p class="cap">${esc(p.text)}</p>`:''}<div class="row" style="gap:14px;color:var(--muted);margin:6px 0">♥ ${fmt(l.n)} · 💬 ${cm}</div><button class="btn ghost" data-act="delpost" data-id="${esc(id)}">Supprimer</button></div>`;
+}
 function renderAll(){
   head();
   const posts=D.posts,vids=posts.filter(p=>p.t==='video'),phs=posts.filter(p=>p.t==='photo'&&p.path),mine=posts.filter(p=>p.uid===uid);
@@ -723,9 +751,11 @@ function renderAll(){
   setHtml($('#grid'),'grid',phs.map(p=>{const l=likeInfo(p.id);return `<button class="tile" data-act="like" data-id="${esc(p.id)}" aria-label="Aimer la photo de ${esc(nm(p.uid))}"><img loading="lazy" src="${esc(postUrl(p.path))}" alt="Photo de ${esc(nm(p.uid))}"><span class="heart">${l.react||'♥'} ${fmt(l.n)}</span></button>`}).join(''));
   const fol=[...D.follows].filter(k=>k.startsWith(uid+'>')).length,fans=[...D.follows].filter(k=>k.endsWith('>'+uid)).length;
   const lvl=Math.floor(S.xp/LV)+1;
+  const myPh=mine.filter(p=>p.t==='photo'&&p.path),myVd=mine.filter(p=>p.t==='video'&&p.path);
   const bad=[['Série de 7',curStreak()>=7],['Niveau 5',lvl>=5],['Créateur',mine.length>0]];
   setHtml($('#meTop'),'me',`<div class="me"><button class="avbtn" data-act="avatar" aria-label="Changer ma photo">${av(uid,84)}<span class="cam">${ico('cam')}</span></button><h2>${nameHtml(uid)}</h2>${titleOf(uid)?`<span class="pill">${esc(titleOf(uid))}</span>`:''}<span style="color:var(--muted)">Niveau ${lvl}</span><button class="btn ghost" data-act="rename" style="margin-top:8px;padding:8px 16px">Modifier mon nom</button></div>
   <div class="stats"><div class="stat"><b>${mine.length}</b><span>Publications</span></div><div class="stat"><b>${fans}</b><span>Abonnés</span></div><div class="stat"><b>${fol}</b><span>Abonnements</span></div></div>
+  <div class="albums">${albumCard('photo',myPh)}${albumCard('video',myVd)}</div>
   <div class="badges">${bad.map(b=>`<span class="bd ${b[1]?'':'lock'}">${b[0]}${b[1]?'':' · à débloquer'}</span>`).join('')}</div>`);
   $('#mineEmpty').hidden=mine.length>0;
   reconcile($('#mine'),mine,'p');
@@ -753,7 +783,8 @@ function go(v){
 
 /* ---------- feuilles ---------- */
 function openSheet(html){$('#sheetBody').innerHTML=html;$('#shade').classList.add('open');requestAnimationFrame(()=>$('#sheet').classList.add('open'))}
-function closeSheet(){$('#sheet').classList.remove('open');$('#shade').classList.remove('open');openSheetFor=null}
+let curAlbum=null;
+function closeSheet(){curAlbum=null;$('#sheet').classList.remove('open');$('#shade').classList.remove('open');openSheetFor=null}
 $('#shade').addEventListener('click',closeSheet);
 addEventListener('keydown',e=>{if(e.key==='Escape'){closeSheet();closePicker()}});
 const busy=new Set();
@@ -871,9 +902,12 @@ document.addEventListener('click',e=>{
     guarded('del'+id,async()=>{
       const r=await sb.from('posts').delete().eq('id',id);
       if(r.error)throw r.error;
-      D.posts=D.posts.filter(p=>p.id!==id);schedule();toast('Publication supprimée');
+      D.posts=D.posts.filter(p=>p.id!==id);schedule();toast('Publication supprimée');if(curAlbum)albumSheet(curAlbum.k);
     });
   }
+  else if(a==='album')albumSheet(b.dataset.k);
+  else if(a==='albumitem')albumItem(b.dataset.id);
+  else if(a==='albumback'){if(curAlbum)albumSheet(curAlbum.k)}
   else if(a==='openchat'){closeSheet();openChat(b.dataset.u)}
   else if(a==='newchat')peopleSheet();
   else if(a==='acceptchat'){const o=chatWith;if(o)guarded('ac'+o,()=>answerChat(o,'accepted'))}
