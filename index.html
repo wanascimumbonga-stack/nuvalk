@@ -353,7 +353,6 @@ body.instory{overflow:hidden}
       <label class="terms" id="aTermsRow" hidden><input type="checkbox" id="aTerms"><span>J’accepte les <a href="#" data-act="terms" style="text-decoration:underline">conditions d’utilisation et la politique de confidentialité</a> (13 ans minimum).</span></label>
       <p class="err" id="aErr" role="alert" hidden></p>
       <button class="btn" id="aBtn" type="submit">Se connecter</button>
-      <button class="btn ghost" id="aResend" type="button" hidden>Renvoyer l’e-mail de confirmation</button>
       <button class="linkb" id="aForgot" type="button">Mot de passe oublié ?</button>
     </form>
     <form id="recForm" class="card" hidden>
@@ -1673,7 +1672,7 @@ $('#tabSignup').addEventListener('click',()=>setMode('signup'));
 function authErr(m,ok){const e=$('#aErr');e.textContent=m;e.hidden=false;e.classList.toggle('good',!!ok)}
 function authMsg(e){
   const m=String((e&&e.message)||'');
-  if(/not confirmed/i.test(m)){$('#aResend').hidden=false;return 'Ton adresse e-mail n’est pas encore confirmée. Ouvre le message que nous t’avons envoyé (regarde aussi dans les spams et le courrier indésirable), ou renvoie-le.'}
+  if(/not confirmed/i.test(m))return 'Confirme d’abord ton adresse e-mail : ouvre le message que nous t’avons envoyé.';
   if(/sending|smtp/i.test(m))return 'L’e-mail n’a pas pu être envoyé. Réessaie plus tard.';
   if(/email rate|over_email/i.test(m))return 'Trop d’e-mails envoyés. Réessaie dans une heure.';
   if(/invalid login/i.test(m))return 'E-mail ou mot de passe incorrect.';
@@ -1696,7 +1695,7 @@ $('#authForm').addEventListener('submit',async e=>{
       const r=await sb.auth.signUp({email,password,options:{data:{name}}});
       if(r.error)throw r.error;
       if(r.data.session)start(r.data.session.user);
-      else{setMode('login');authErr('Compte créé. Un e-mail de confirmation a été envoyé à '+email+'. Ouvre-le pour confirmer (regarde aussi dans les spams et le courrier indésirable), puis connecte-toi.',true);$('#aResend').hidden=false}
+      else{authErr('Compte créé. Vérifie ta boîte e-mail pour confirmer, puis connecte-toi.',true);setMode('login')}
     }else{
       const r=await sb.auth.signInWithPassword({email,password});
       if(r.error)throw r.error;
@@ -1706,24 +1705,6 @@ $('#authForm').addEventListener('submit',async e=>{
   finally{btn.disabled=false}
 });
 
-let resendT=0;
-$('#aResend').addEventListener('click',async()=>{
-  const email=$('#aEmail').value.trim();
-  if(!email){authErr('Écris ton adresse e-mail dans le champ ci-dessus.');return}
-  if(Date.now()-resendT<60000){authErr('Patiente une minute avant de renvoyer l’e-mail.');return}
-  resendT=Date.now();
-  const r=await sb.auth.resend({type:'signup',email});
-  if(r.error)authErr(authMsg(r.error));
-  else authErr('E-mail renvoyé à '+email+'. Regarde aussi dans les spams et le courrier indésirable.',true);
-});
-try{
-  const h=new URLSearchParams((location.hash||'').replace(/^#/,''));
-  const ec=h.get('error_code')||'';
-  if(h.get('error')||ec){
-    history.replaceState(null,'',location.pathname);
-    window.__linkErr=/expired|invalid/i.test(ec+(h.get('error_description')||''))?'Le lien de l’e-mail a expiré ou a déjà été utilisé. Essaie de te connecter : si ton adresse est déjà confirmée, ça marchera. Sinon, renvoie l’e-mail de confirmation.':'Le lien de l’e-mail n’a pas fonctionné. Essaie de te connecter, ou renvoie l’e-mail.';
-  }
-}catch(x){}
 function showRecovery(){
   $('#auth').hidden=false;$('#app').hidden=true;$('#authForm').hidden=true;document.querySelector('.seg').hidden=true;$('#recForm').hidden=false;
 }
@@ -1758,7 +1739,6 @@ async function start(user){
   if(!sb){$('#auth').hidden=false;authErr('Impossible de charger la connexion. Vérifie ta connexion Internet et recharge la page.');return}
   sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')showRecovery();if(ev==='SIGNED_OUT'&&started)location.reload()});
   const r=await sb.auth.getSession();
-  if(window.__linkErr){$('#auth').hidden=false;authErr(window.__linkErr);$('#aResend').hidden=false}
   if(window.__rec)showRecovery();
   else if(r.data&&r.data.session)start(r.data.session.user);
   else $('#auth').hidden=false;

@@ -17,3 +17,19 @@ self.addEventListener('notificationclick', e => {
     return self.clients.openWindow('./');
   }));
 });
+
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (x) {}
+  e.waitUntil((async () => {
+    const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (cs.some(c => c.visibilityState === 'visible')) return;
+    await self.registration.showNotification(d.title || 'Nuvalk', {
+      body: d.body || '',
+      icon: 'icon-192.png',
+      badge: 'icon-192.png',
+      tag: d.tag || 'nuvalk',
+      data: { url: d.url || './' }
+    });
+  })());
+});
