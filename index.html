@@ -353,6 +353,7 @@ body.instory{overflow:hidden}
       <label class="terms" id="aTermsRow" hidden><input type="checkbox" id="aTerms"><span>J’accepte les <a href="#" data-act="terms" style="text-decoration:underline">conditions d’utilisation et la politique de confidentialité</a> (13 ans minimum).</span></label>
       <p class="err" id="aErr" role="alert" hidden></p>
       <button class="btn" id="aBtn" type="submit">Se connecter</button>
+      <button class="btn ghost" id="aResend" type="button" hidden>Renvoyer l’e-mail de confirmation</button>
       <button class="linkb" id="aForgot" type="button">Mot de passe oublié ?</button>
     </form>
     <form id="recForm" class="card" hidden>
@@ -1117,7 +1118,7 @@ document.addEventListener('click',e=>{
   else if(a==='install')doInstall();
   else if(a==='hideinstall'){instDismissed=true;try{localStorage.setItem('nuvalk_inst','1')}catch(x){}renderInstall()}
   else if(a==='back')go('msgs');
-  else if(a==='logout'){sb.auth.signOut().then(()=>location.reload())}
+  else if(a==='logout'){disablePush().then(()=>sb.auth.signOut()).then(()=>location.reload())}
   else if(a==='follow'){
     const u=b.dataset.u,key=uid+'>'+u,has=D.follows.has(key);
     guarded('f'+u,async()=>{
@@ -1559,7 +1560,32 @@ function renderBell(){
   let bd=b.querySelector('.bbadge');
   if(n){if(!bd){bd=document.createElement('span');bd.className='bbadge';b.appendChild(bd)}bd.textContent=n>9?'9+':n}else if(bd)bd.remove();
 }
+const VAPID_PUB='BFf4KqVAkipJAP1sKWmwM0pgeSaMQmb_IosGfhCEFdgytFOQbvUpvzzfY_imeTplUB9rwYyBv8LU0nxh6t4Zyyw';
+let pushOn=false;
+function b64u(str){const p='='.repeat((4-str.length%4)%4),b=(str+p).replace(/-/g,'+').replace(/_/g,'/'),r=atob(b),o=new Uint8Array(r.length);for(let i=0;i<r.length;i++)o[i]=r.charCodeAt(i);return o}
+async function enablePush(ask){
+  try{
+    if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))return false;
+    if(Notification.permission==='default'&&ask)await Notification.requestPermission();
+    if(Notification.permission!=='granted')return false;
+    const reg=await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUB)});
+    const j=sub.toJSON();
+    const r=await sb.rpc('save_push_sub',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});
+    if(r.error)return false;
+    pushOn=true;return true;
+  }catch(e){return false}
+}
+async function disablePush(){
+  try{
+    const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();
+    if(sub){await sb.rpc('remove_push_sub',{p_endpoint:sub.endpoint});await sub.unsubscribe()}
+  }catch(e){}
+  pushOn=false;
+}
 function osNotify(title,body,tag){
+  if(pushOn)return;
   if(!('Notification' in window)||Notification.permission!=='granted'||!document.hidden)return;
   const opts={body,icon:'icon-192.png',badge:'icon-192.png',data:{url:location.href}};
   if(tag)opts.tag=tag;
@@ -1575,7 +1601,7 @@ function notifSheet(){
   openSheet('<h2>Notifications</h2>'+top+(list.length?list.map(n=>`<button class="conv nitem" data-nid="${esc(n.id)}" style="margin-top:8px;${n.seen?'':'border-color:var(--accent)'}">${av(n.actor,40)}<div class="who"><b>${esc(notifPlain(n.k,n.actor))}</b><span>${esc(rel(n.ts))}</span></div></button>`).join(''):'<div class="empty" style="margin-top:10px">Aucune notification pour l’instant. Les j’aime, commentaires et nouveaux abonnés apparaîtront ici.</div>'));
   const en=$('#enNotif');
   if(en)en.addEventListener('click',async()=>{
-    try{const p=await Notification.requestPermission();toast(p==='granted'?'Alertes activées':'Alertes refusées')}catch(e){toast('Alertes indisponibles')}
+    try{const p=await Notification.requestPermission();if(p==='granted'){const ok=await enablePush(false);toast(ok?'Alertes activées, même quand Nuvalk est fermé':'Alertes activées')}else toast('Alertes refusées')}catch(e){toast('Alertes indisponibles')}
     closeSheet();
   });
   $('#sheetBody').querySelectorAll('[data-nid]').forEach(b=>b.addEventListener('click',()=>{
@@ -1647,7 +1673,7 @@ $('#tabSignup').addEventListener('click',()=>setMode('signup'));
 function authErr(m,ok){const e=$('#aErr');e.textContent=m;e.hidden=false;e.classList.toggle('good',!!ok)}
 function authMsg(e){
   const m=String((e&&e.message)||'');
-  if(/not confirmed/i.test(m))return 'Confirme d’abord ton adresse e-mail : ouvre le message que nous t’avons envoyé.';
+  if(/not confirmed/i.test(m)){$('#aResend').hidden=false;return 'Ton adresse e-mail n’est pas encore confirmée. Ouvre le message que nous t’avons envoyé (regarde aussi dans les spams et le courrier indésirable), ou renvoie-le.'}
   if(/sending|smtp/i.test(m))return 'L’e-mail n’a pas pu être envoyé. Réessaie plus tard.';
   if(/email rate|over_email/i.test(m))return 'Trop d’e-mails envoyés. Réessaie dans une heure.';
   if(/invalid login/i.test(m))return 'E-mail ou mot de passe incorrect.';
@@ -1670,7 +1696,7 @@ $('#authForm').addEventListener('submit',async e=>{
       const r=await sb.auth.signUp({email,password,options:{data:{name}}});
       if(r.error)throw r.error;
       if(r.data.session)start(r.data.session.user);
-      else{authErr('Compte créé. Vérifie ta boîte e-mail pour confirmer, puis connecte-toi.',true);setMode('login')}
+      else{setMode('login');authErr('Compte créé. Un e-mail de confirmation a été envoyé à '+email+'. Ouvre-le pour confirmer (regarde aussi dans les spams et le courrier indésirable), puis connecte-toi.',true);$('#aResend').hidden=false}
     }else{
       const r=await sb.auth.signInWithPassword({email,password});
       if(r.error)throw r.error;
@@ -1680,6 +1706,24 @@ $('#authForm').addEventListener('submit',async e=>{
   finally{btn.disabled=false}
 });
 
+let resendT=0;
+$('#aResend').addEventListener('click',async()=>{
+  const email=$('#aEmail').value.trim();
+  if(!email){authErr('Écris ton adresse e-mail dans le champ ci-dessus.');return}
+  if(Date.now()-resendT<60000){authErr('Patiente une minute avant de renvoyer l’e-mail.');return}
+  resendT=Date.now();
+  const r=await sb.auth.resend({type:'signup',email});
+  if(r.error)authErr(authMsg(r.error));
+  else authErr('E-mail renvoyé à '+email+'. Regarde aussi dans les spams et le courrier indésirable.',true);
+});
+try{
+  const h=new URLSearchParams((location.hash||'').replace(/^#/,''));
+  const ec=h.get('error_code')||'';
+  if(h.get('error')||ec){
+    history.replaceState(null,'',location.pathname);
+    window.__linkErr=/expired|invalid/i.test(ec+(h.get('error_description')||''))?'Le lien de l’e-mail a expiré ou a déjà été utilisé. Essaie de te connecter : si ton adresse est déjà confirmée, ça marchera. Sinon, renvoie l’e-mail de confirmation.':'Le lien de l’e-mail n’a pas fonctionné. Essaie de te connecter, ou renvoie l’e-mail.';
+  }
+}catch(x){}
 function showRecovery(){
   $('#auth').hidden=false;$('#app').hidden=true;$('#authForm').hidden=true;document.querySelector('.seg').hidden=true;$('#recForm').hidden=false;
 }
@@ -1706,6 +1750,7 @@ async function start(user){
   go('feed');renderAll();
   await Promise.all([loadProfiles(),loadPosts(),loadLikes(),loadComments(),loadFollows(),loadMsgs(),loadChats(),loadProgress(),loadStories(),loadNotifs()]);
   subscribe();schedule();
+  if('Notification' in window&&Notification.permission==='granted')enablePush(false);
   setInterval(()=>{if(document.visibilityState==='visible')schedule()},60000);
 }
 (async function boot(){
@@ -1713,6 +1758,7 @@ async function start(user){
   if(!sb){$('#auth').hidden=false;authErr('Impossible de charger la connexion. Vérifie ta connexion Internet et recharge la page.');return}
   sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')showRecovery();if(ev==='SIGNED_OUT'&&started)location.reload()});
   const r=await sb.auth.getSession();
+  if(window.__linkErr){$('#auth').hidden=false;authErr(window.__linkErr);$('#aResend').hidden=false}
   if(window.__rec)showRecovery();
   else if(r.data&&r.data.session)start(r.data.session.user);
   else $('#auth').hidden=false;
