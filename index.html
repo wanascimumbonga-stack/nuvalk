@@ -402,6 +402,17 @@ button.stat{font:inherit;color:inherit;cursor:pointer;display:block;width:100%}
 .cinput{flex-wrap:wrap}
 .cinput .replybar{width:100%;margin:0}
 .cinput input{flex:1 1 0}
+
+.vcount{margin:2px 14px 6px;font-size:13px;color:var(--muted)}
+.vc{display:block;opacity:.85;margin-top:2px}
+.mmore{border:0;background:none;color:var(--muted);font-size:20px;line-height:1;padding:0 6px;align-self:flex-start}
+.msg.me .mmore{align-self:flex-end}
+.mt i{font-style:normal}
+.smedia img,.smedia video{pointer-events:none;-webkit-user-drag:none;-webkit-touch-callout:none}
+.story{-webkit-touch-callout:none}
+.story.own .scap{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+.lb-bot button.ic{padding:10px 12px;display:grid;place-items:center}
+.lb-bot button.ic .ico{width:22px;height:22px}
 </style>
 </head>
 <body>
@@ -534,6 +545,7 @@ const I={
   user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
   heart:'<path d="M12 20s-7-4.6-9-9.2C1.7 7 4 4 7 4c2 0 3.4 1 5 3 1.6-2 3-3 5-3 3 0 5.3 3 4 6.8C19 15.4 12 20 12 20z"/>',
   chat:'<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z"/>',
+  dl:'<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
   share:'<path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4M12 2v13"/>',
   playfill:'<path d="M8 5l12 7-12 7z" fill="currentColor" stroke="none"/>',
   mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
@@ -738,11 +750,12 @@ async function answerChat(o,status){
   schedule();
 }
 async function loadMsgs(){
-  let r=await sb.from('messages').select('id,sender,receiver,kind,body,media_path,created_at,read_at,reply_to').order('created_at',{ascending:true}).limit(1000);
+  let r=await sb.from('messages').select('id,sender,receiver,kind,body,media_path,created_at,read_at,reply_to,edited_at').order('created_at',{ascending:true}).limit(1000);
+  if(r.error)r=await sb.from('messages').select('id,sender,receiver,kind,body,media_path,created_at,read_at,reply_to').order('created_at',{ascending:true}).limit(1000);
   if(r.error)r=await sb.from('messages').select('id,sender,receiver,kind,body,media_path,created_at,read_at').order('created_at',{ascending:true}).limit(1000);
   if(r.error)r=await sb.from('messages').select('id,sender,receiver,kind,body,media_path,created_at').order('created_at',{ascending:true}).limit(1000);
   if(r.error)return;
-  D.msgs=r.data.map(x=>({id:x.id,from:x.sender,to:x.receiver,k:x.kind,text:x.body||'',path:x.media_path||'',ts:Date.parse(x.created_at),rd:x.read_at?Date.parse(x.read_at):0,re:x.reply_to||''}));
+  D.msgs=r.data.map(x=>({id:x.id,from:x.sender,to:x.receiver,k:x.kind,text:x.body||'',path:x.media_path||'',ts:Date.parse(x.created_at),rd:x.read_at?Date.parse(x.read_at):0,re:x.reply_to||'',ed:x.edited_at?1:0}));
   needProfiles();schedule();
 }
 function subscribe(){
@@ -811,16 +824,16 @@ function pSlots(p){
   return {
     h:`<div class="post-h"><button class="plink" data-act="profile" data-u="${esc(p.uid)}">${av(p.uid)}<div class="who"><b>${nameHtml(p.uid)}</b><span>${titleOf(p.uid)?esc(titleOf(p.uid))+' · ':''}${esc(rel(p.ts))}</span></div></button>${mine?`<button class="follow on" data-act="delpost" data-id="${esc(p.id)}">Supprimer</button>`:`<button class="follow ${f?'on':''}" data-act="follow" data-u="${esc(p.uid)}">${f?'Abonné':"S'abonner"}</button>`}</div>`,
     m:mediaHtml(p),
-    c:p.t!=='text'&&p.text?`<p class="cap">${tagify(p.text)}</p>`:'',
-    a:`<div class="acts">${likeBtn(p,'act')}<button class="act" data-act="comment" data-id="${esc(p.id)}" aria-label="Commenter">${ico('chat')}<span>${cm}</span></button><button class="act" data-act="share" data-id="${esc(p.id)}" aria-label="Partager">${ico('share')}</button></div>`
+    c:(p.t!=='text'&&p.text?`<p class="cap">${tagify(p.text)}</p>`:'')+(p.t==='video'?`<p class="vcount">${vcTxt(p)}</p>`:''),
+    a:`<div class="acts">${likeBtn(p,'act')}<button class="act" data-act="comment" data-id="${esc(p.id)}" aria-label="Commenter">${ico('chat')}<span>${cm}</span></button><button class="act" data-act="share" data-id="${esc(p.id)}" aria-label="Partager">${ico('share')}</button>${p.path&&p.t!=='text'&&!String(p.path).includes('|')?`<button class="act" data-act="dl" data-id="${esc(p.id)}" aria-label="Télécharger">${ico('dl')}</button>`:''}</div>`
   };
 }
 function vSlots(p){
   const f=D.follows.has(uid+'>'+p.uid),cm=(D.comments[p.id]||[]).length;
   return {
     m:p.path?`<video src="${esc(postUrl(p.path))}" loop muted playsinline preload="metadata"></video>`:'',
-    i:`<b data-act="profile" data-u="${esc(p.uid)}">${nameHtml(p.uid)}</b><p>${tagify(p.text||'')}</p><small>${esc(rel(p.ts))}</small>`,
-    r:`${p.uid===uid?'':`<button class="vbtn" data-act="follow" data-u="${esc(p.uid)}" aria-label="S'abonner">${av(p.uid,34)}<span>${f?'Abonné':'Suivre'}</span></button>`}${likeBtn(p,'vbtn').replace('<svg class="ico"','<svg class="ico" style="fill:currentColor"')}<button class="vbtn" data-act="comment" data-id="${esc(p.id)}" aria-label="Commenter">${ico('chat')}<span>${cm}</span></button><button class="vbtn" data-act="share" data-id="${esc(p.id)}" aria-label="Partager">${ico('share')}<span>Partager</span></button>`
+    i:`<b data-act="profile" data-u="${esc(p.uid)}">${nameHtml(p.uid)}</b><p>${tagify(p.text||'')}</p><small>${esc(rel(p.ts))}</small><small class="vc">${vcTxt(p)}</small>`,
+    r:`${p.uid===uid?'':`<button class="vbtn" data-act="follow" data-u="${esc(p.uid)}" aria-label="S'abonner">${av(p.uid,34)}<span>${f?'Abonné':'Suivre'}</span></button>`}${likeBtn(p,'vbtn').replace('<svg class="ico"','<svg class="ico" style="fill:currentColor"')}<button class="vbtn" data-act="comment" data-id="${esc(p.id)}" aria-label="Commenter">${ico('chat')}<span>${cm}</span></button><button class="vbtn" data-act="share" data-id="${esc(p.id)}" aria-label="Partager">${ico('share')}<span>Partager</span></button><button class="vbtn" data-act="dl" data-id="${esc(p.id)}" aria-label="Télécharger">${ico('dl')}</button>`
   };
 }
 const io=('IntersectionObserver' in window)?new IntersectionObserver(es=>es.forEach(e=>{
@@ -910,7 +923,7 @@ $('#nav').innerHTML=TABS.map(t=>`<button class="nb" data-view="${t[0]}" aria-lab
 $('#fab').innerHTML=ico('plus');$('#attachBtn').innerHTML=ico('clip');$('#recBtn').innerHTML=ico('mic');$('#sendBtn').innerHTML=ico('send');$('#backBtn').innerHTML=ico('back');
 function go(v,o){
   const prev=view;view=v;
-  if(v!=='chat'){chatWith=null;leaveTyping();clearReply()}
+  if(v!=='chat'){chatWith=null;leaveTyping();editing=null;clearReply()}
   VIEWS.forEach(n=>{$('#v-'+n).hidden=n!==v});
   const tab=v==='chat'?'msgs':v==='admin'?'me':v==='user'?(profFrom==='msgs'?'msgs':'feed'):v;
   document.querySelectorAll('.nb').forEach(b=>b.setAttribute('aria-current',b.dataset.view===tab?'page':'false'));
@@ -1228,6 +1241,8 @@ document.addEventListener('click',e=>{
   else if(a==='adpost'){const i=b.dataset.id;if(!confirm('Supprimer cette publication ?'))return;guarded('adp'+i,()=>adRpc('admin_delete_post',{pid:i},'Publication supprimée'))}
   else if(a==='album')albumSheet(b.dataset.k,b.dataset.u);
   else if(a==='albumitem')albumItem(b.dataset.id);
+  else if(a==='dl'){const po=byId(id);if(po&&po.path){const q=String(po.path).split('|')[0];dlMedia(postUrl(q),dlName(q))}}
+  else if(a==='msgmenu')msgMenu(id);
   else if(a==='avview'){const u=b.dataset.u,ap=D.avatars[u];if(ap)openLB([ap],0,null,u);else if(u===uid)pickAvatar();else toast('Cette personne n’a pas de photo de profil')}
   else if(a==='flist'){flCur={k:b.dataset.k,u:b.dataset.u};openSheet('<h2 id="flh"></h2><div id="flbody"></div>');fillFl()}
   else if(a==='clike'){const c=cmFind(id);if(c)guarded('cl'+id,()=>toggleCLike(id))}
@@ -1394,6 +1409,64 @@ function msgBody(x){
 }
 
 
+
+/* ---------- télécharger / partager ---------- */
+const dlName=path=>'nuvalk-'+Date.now().toString(36)+'.'+(((String(path).split('?')[0].split('.').pop())||'jpg').replace(/[^a-z0-9]/gi,'').slice(0,4)||'jpg');
+async function dlMedia(url,name){
+  toast('Téléchargement…');
+  try{
+    const r=await fetch(url);if(!r.ok)throw new Error('http');
+    const b=await r.blob();
+    const f=new File([b],name,{type:b.type||'application/octet-stream'});
+    if(/iPhone|iPad|iPod/i.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.style.display='none';document.body.appendChild(a);a.click();
+    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
+    toast('Enregistré dans tes téléchargements');
+  }catch(e){
+    if(e&&e.name==='AbortError')return;
+    try{window.open(url,'_blank')}catch(x){}
+    toast('Ouvre le fichier, puis garde le doigt dessus pour l’enregistrer');
+  }
+}
+function shareApp(text){
+  const url=location.href.split('#')[0];
+  if(navigator.share){navigator.share({title:'Nuvalk',text,url}).catch(()=>{})}
+  else{try{navigator.clipboard.writeText(url).then(()=>toast('Lien copié'),()=>toast('Copie le lien depuis la barre d’adresse'))}catch(x){toast('Copie le lien depuis la barre d’adresse')}}
+}
+/* ---------- vues des vidéos ---------- */
+D.vs={};
+function vcTxt(p){
+  const s=D.vs[p.id]||{v:0,u:0};
+  return '👁 '+fmt(s.v)+(s.v>1?' vues':' vue')+(s.u?' · '+fmt(s.u)+(s.u>1?' spectateurs':' spectateur'):'');
+}
+async function loadVStats(){
+  try{
+    const r=await sb.rpc('video_stats');
+    if(!r||r.error||!r.data)return;
+    const m={};r.data.forEach(x=>{m[String(x.post_id)]={v:Number(x.views)||0,u:Number(x.viewers)||0}});
+    D.vs=m;schedule();
+  }catch(e){}
+}
+const vTimers=new WeakMap();
+let vsT=0;
+function recordView(id){
+  try{
+    Promise.resolve(sb.from('video_views').insert({post_id:id})).then(r=>{
+      if(r&&r.error)return;
+      const s=D.vs[id]=D.vs[id]||{v:0,u:0};s.v++;if(!s.u)s.u=1;schedule();
+      clearTimeout(vsT);vsT=setTimeout(loadVStats,1500);
+    },()=>{});
+  }catch(e){}
+}
+document.addEventListener('play',e=>{
+  const v=e.target;if(!v||v.tagName!=='VIDEO')return;
+  const art=v.closest('[data-k]');if(!art)return;
+  const po=byId(art.dataset.k);if(!po||po.t!=='video')return;
+  clearTimeout(vTimers.get(v));
+  vTimers.set(v,setTimeout(()=>{if(!v.paused&&!v.ended)recordView(po.id)},3000));
+},true);
+['pause','ended','emptied'].forEach(ev=>document.addEventListener(ev,e=>{if(e.target&&e.target.tagName==='VIDEO')clearTimeout(vTimers.get(e.target))},true));
+
 /* ---------- visionneuse plein écran ---------- */
 let lbS=null,flCur=null;
 function fillFl(){
@@ -1419,14 +1492,14 @@ function closeLB(){
 function lbRefresh(){
   if(!lbS)return;
   if(lbS.av){
-    const u=lbS.av,h=`<div class="lbl"><b>${esc(nm(u))}</b></div>${u===uid?'<button type="button" data-lb="avatar">Changer la photo</button>':''}`;
+    const u=lbS.av,h=`<div class="lbl"><b>${esc(nm(u))}</b></div><button type="button" class="ic" data-lb="dl" aria-label="Télécharger">${ico('dl')}</button>${u===uid?'<button type="button" data-lb="avatar">Changer la photo</button>':''}`;
     if(lbS.h!==h){$('#lbBot').innerHTML=h;lbS.h=h}
     $('#lbCount').textContent='';return;
   }
   const p=byId(lbS.id);if(!p)return;
   const l=likeInfo(p.id);
   $('#lbCount').textContent=lbS.paths.length>1?(lbS.i+1)+' / '+lbS.paths.length:'';
-  const h=`<div class="lbl"><b>${esc(nm(p.uid))}</b>${p.text?`<span>${esc(p.text)}</span>`:''}</div><button type="button" class="${l.mine?'on':''}" data-lb="like">${l.react||'♥'} ${fmt(l.n)}</button>`;
+  const h=`<div class="lbl"><b>${esc(nm(p.uid))}</b>${p.text?`<span>${esc(p.text)}</span>`:''}</div><button type="button" class="ic" data-lb="dl" aria-label="Télécharger">${ico('dl')}</button><button type="button" class="${l.mine?'on':''}" data-lb="like">${l.react||'♥'} ${fmt(l.n)}</button>`;
   if(lbS.h!==h){$('#lbBot').innerHTML=h;lbS.h=h}
 }
 (function(){
@@ -1475,6 +1548,7 @@ function lbRefresh(){
   $('#lb').addEventListener('click',e=>{
     const b=e.target.closest('[data-lb]');if(!b)return;
     if(b.dataset.lb==='close'){if(!$('#sheet').classList.contains('open')&&$('#story').hidden&&history.state&&history.state.o)history.back();else closeLB()}
+    else if(b.dataset.lb==='dl'&&lbS){const q=lbS.paths[lbS.i];dlMedia(postUrl(q),dlName(q))}
     else if(b.dataset.lb==='avatar'){closeLB();pickAvatar()}
     else if(b.dataset.lb==='like'&&lbS){const p=byId(lbS.id);if(p)guarded('like'+p.id,()=>toggleLike(p.id,b))}
   });
@@ -1595,7 +1669,7 @@ async function markRead(){
 }
 
 /* ---------- répondre / supprimer un message ---------- */
-let replyTo=null;
+let replyTo=null,editing=null;
 function quoteHtml(x,fn){
   if(!x.re)return '';
   const q=D.msgs.find(m=>m.id===x.re);
@@ -1611,17 +1685,33 @@ function setReply(id){
   bar.classList.add('on');$('#chatIn').focus();
 }
 function clearReply(){replyTo=null;$('#replyBar').classList.remove('on')}
-$('#replyX').addEventListener('click',clearReply);
+$('#replyX').addEventListener('click',()=>{if(editing){editing=null;$('#chatIn').value='';growIn();syncComposer()}clearReply()});
+async function doEdit(id,v){
+  const x=D.msgs.find(m=>m.id===id);if(!x||x.text===v)return;
+  const r=await sb.rpc('edit_message',{msg_id:id,new_body:v});
+  if(r.error)throw r.error;
+  if(!r.data){toast('Modification impossible : plus de 15 minutes ?');return}
+  x.text=v;x.ed=1;schedule();toast('Message modifié');
+}
 function msgMenu(id){
   const x=D.msgs.find(m=>m.id===id);if(!x)return;
   const mine=x.from===uid;
-  openSheet(`<h2>Message</h2><div class="act-sheet"><button type="button" data-ma="reply" data-id="${esc(id)}">↩ Répondre</button>${x.k==='text'?`<button type="button" data-ma="copy" data-id="${esc(id)}">Copier le texte</button>`:''}${mine?`<button type="button" class="danger" data-ma="del" data-id="${esc(id)}">Supprimer pour tout le monde</button>`:''}</div>`);
+  const canEdit=mine&&x.k==='text'&&(Date.now()-x.ts<15*60000);
+  openSheet(`<h2>Message</h2><div class="act-sheet"><button type="button" data-ma="reply" data-id="${esc(id)}">↩ Répondre</button>${x.k==='text'?`<button type="button" data-ma="copy" data-id="${esc(id)}">Copier le texte</button>`:`<button type="button" data-ma="save" data-id="${esc(id)}">${ico('dl')} Enregistrer</button>`}${canEdit?`<button type="button" data-ma="edit" data-id="${esc(id)}">✏ Modifier (15 min)</button>`:''}${mine?`<button type="button" class="danger" data-ma="del" data-id="${esc(id)}">Supprimer pour tout le monde</button>`:''}</div>`);
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-ma]');if(!b)return;
   const id=b.dataset.id,a=b.dataset.ma;
   const x=D.msgs.find(m=>m.id===id);
   if(a==='reply'){closeSheet();setReply(id)}
+  else if(a==='save'&&x){closeSheet();const c=chatUrls.get(x.path);if(c)dlMedia(c.url,x.k==='file'?(x.text||dlName(x.path)):dlName(x.path));else toast('Fichier pas encore chargé, réessaie')}
+  else if(a==='edit'&&x&&x.from===uid){
+    closeSheet();
+    if(Date.now()-x.ts>=15*60000){toast('Trop tard : 15 minutes maximum');return}
+    clearReply();editing=id;
+    const bar=$('#replyBar');bar.querySelector('b').textContent='Modifier le message';bar.querySelector('span').textContent=x.text;bar.classList.add('on');
+    const i=$('#chatIn');i.value=x.text;growIn();syncComposer();i.focus();
+  }
   else if(a==='copy'&&x){closeSheet();try{navigator.clipboard.writeText(x.text).then(()=>toast('Copié'),()=>toast('Copie impossible'))}catch(err){toast('Copie impossible')}}
   else if(a==='del'&&x&&x.from===uid){
     closeSheet();
@@ -1686,9 +1776,18 @@ function renderChat(){
   const box=$('#chatList');const have=new Set([...box.children].map(c=>c.dataset.k));
   let added=false;
   list.forEach(x=>{
-    if(have.has(x.id))return;
+    if(have.has(x.id)){
+      const ex=box.querySelector('[data-k="'+CSS.escape(x.id)+'"]');
+      if(ex){
+        const sg=x.text+'|'+x.ed;
+        if(ex._sig!==sg&&x.k==='text'){ex._sig=sg;ex.querySelector('.bub').innerHTML=quoteHtml(x,fn)+msgBody(x)}
+        if(x.from!==uid){const m2=ex.querySelector('.mt');const t2=hm(x.ts)+(x.ed?' · modifié':'');if(m2&&m2.textContent!==t2)m2.textContent=t2}
+      }
+      return;
+    }
     const el=document.createElement('div');el.dataset.k=x.id;el.className='msg '+(x.from===uid?'me':'them');
-    el.innerHTML=`<div class="bub">${quoteHtml(x,fn)}${msgBody(x)}</div><span class="mt">${esc(hm(x.ts))}</span>`;
+    el._sig=x.text+'|'+x.ed;
+    el.innerHTML=`<div class="bub">${quoteHtml(x,fn)}${msgBody(x)}</div><span class="mt">${esc(hm(x.ts))}${x.ed&&x.from!==uid?' · modifié':''}</span>${x.k!=='text'?`<button type="button" class="mmore" data-act="msgmenu" data-id="${esc(x.id)}" aria-label="Options">⋯</button>`:''}`;
     box.appendChild(el);added=true;
     if(x.from===o)PR.typing[o]=0;
     if(x.path)hydrate(el).then(()=>{if(view==='chat')scrollTo({top:document.body.scrollHeight})});
@@ -1697,7 +1796,7 @@ function renderChat(){
   const meEls=[...box.querySelectorAll('.msg.me')],lastMe=meEls[meEls.length-1];
   meEls.forEach(el=>{
     const x=byk.get(el.dataset.k),mt=el.querySelector('.mt');if(!x||!mt)return;
-    const t=hm(x.ts)+(el===lastMe?(x.rd?' · Vu ✓✓':' · Envoyé'):'');
+    const t=hm(x.ts)+(x.ed?' · modifié':'')+(el===lastMe?(x.rd?' · Vu ✓✓':' · Envoyé'):'');
     if(mt.textContent!==t)mt.textContent=t;
   });
   if(view==='chat')markRead();
@@ -1741,6 +1840,7 @@ $('#chatIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.me
 $('#chatForm').addEventListener('submit',e=>{
   e.preventDefault();const v=$('#chatIn').value.trim();if(!v)return;
   $('#chatIn').value='';growIn();syncComposer();$('#chatIn').focus();
+  if(editing){const id=editing;editing=null;clearReply();guarded('edit'+id,()=>doEdit(id,v.slice(0,500)));return}
   guarded('send'+Date.now(),()=>sendMsg({kind:'text',body:v.slice(0,500)}));
 });
 const PICK={photo:{accept:'image/*',capture:true},video:{accept:'video/*',capture:true},gallery:{accept:'image/*,video/*'},voice:{accept:'audio/*',capture:true},doc:{accept:'application/pdf,text/*,.pdf,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip'}};
@@ -1923,7 +2023,8 @@ function showStory(){
   trackView(s);
   sv.el=0;sv.last=performance.now();sv.paused=false;sv.dur=5000;
   $('#storyBars').innerHTML=sv.list.map((_,k)=>`<i><b style="width:${k<sv.i?100:0}%"></b></i>`).join('');
-  $('#storyHead').innerHTML=av(s.uid,36)+`<div class="who"><b>${nameHtml(s.uid)}</b><span>${esc(rel(s.ts))}</span></div>`+(s.uid===uid?`<button class="sx" data-sact="del" aria-label="Supprimer">${ico('trash')}</button>`:'')+`<button class="sx" data-sact="close" aria-label="Fermer">${ico('x')}</button>`;
+  $('#story').classList.toggle('own',s.uid===uid);
+  $('#storyHead').innerHTML=av(s.uid,36)+`<div class="who"><b>${nameHtml(s.uid)}</b><span>${esc(rel(s.ts))}</span></div>`+(s.k!=='text'?`<button class="sx" data-sact="dl" aria-label="Télécharger">${ico('dl')}</button>`:'')+`<button class="sx" data-sact="share" aria-label="Partager">${ico('share')}</button>`+(s.uid===uid?`<button class="sx" data-sact="del" aria-label="Supprimer">${ico('trash')}</button>`:'')+`<button class="sx" data-sact="close" aria-label="Fermer">${ico('x')}</button>`;
   const m=$('#storyMedia'),cap=s.text&&s.k!=='text'?`<p class="scap">${esc(s.text)}</p>`:'';
   if(s.k==='text')m.innerHTML=`<div class="stext" style="background:${BG[(s.bg||0)%BG.length]}"><p>${esc(s.text)}</p></div>`;
   else if(s.k==='photo')m.innerHTML=`<img src="${esc(postUrl(s.path))}" alt="Story">${cap}`;
@@ -1962,10 +2063,13 @@ $('#story').addEventListener('pointerup',e=>{
   if(e.clientX/innerWidth<.3)prevStory();else nextStory();
 });
 $('#story').addEventListener('pointercancel',()=>{clearTimeout(sHold);resumeStory()});
+$('#story').addEventListener('contextmenu',e=>e.preventDefault());
 $('#story').addEventListener('click',e=>{
   const b=e.target.closest('[data-sact]');if(!b||!sv)return;
   if(b.dataset.sact==='close'){closeStory();return}
   if(b.dataset.sact==='views'){showViews();return}
+  if(b.dataset.sact==='dl'){const s=sv.list[sv.i];if(s&&s.path)dlMedia(postUrl(s.path),dlName(s.path));return}
+  if(b.dataset.sact==='share'){shareApp('Regarde cette story sur Nuvalk');return}
   if(b.dataset.sact==='vclose'){$('#sviews').hidden=true;resumeStory();return}
   if(b.dataset.sact==='del'){
     if(!confirm('Supprimer cette story ?'))return;
@@ -2228,9 +2332,9 @@ async function start(user){
   $('#auth').hidden=true;$('#app').hidden=false;
   go('feed');renderAll();
   await Promise.all([loadProfiles(),loadPosts(),loadLikes(),loadComments(),loadFollows(),loadMsgs(),loadChats(),loadProgress(),loadStories(),loadNotifs()]);
-  subscribe();startPresence();schedule();
+  subscribe();startPresence();schedule();loadVStats();
   if('Notification' in window&&Notification.permission==='granted')enablePush(false);
-  setInterval(()=>{if(document.visibilityState==='visible')schedule()},60000);
+  setInterval(()=>{if(document.visibilityState==='visible'){schedule();loadVStats()}},60000);
 }
 (async function boot(){
   syncComposer();setMode('login');updateThemeBtn();
