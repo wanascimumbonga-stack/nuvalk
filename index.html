@@ -411,6 +411,8 @@ button.stat{font:inherit;color:inherit;cursor:pointer;display:block;width:100%}
 .smedia img,.smedia video{pointer-events:none;-webkit-user-drag:none;-webkit-touch-callout:none}
 .story{-webkit-touch-callout:none}
 .story.own .scap{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+body.invideo .fab{width:46px;height:46px;bottom:calc(146px + env(safe-area-inset-bottom,0px))}
+body.invideo .fab .ico{width:22px;height:22px}
 .lb-bot button.ic{padding:10px 12px;display:grid;place-items:center}
 .lb-bot button.ic .ico{width:22px;height:22px}
 </style>
@@ -928,6 +930,7 @@ function go(v,o){
   const tab=v==='chat'?'msgs':v==='admin'?'me':v==='user'?(profFrom==='msgs'?'msgs':'feed'):v;
   document.querySelectorAll('.nb').forEach(b=>b.setAttribute('aria-current',b.dataset.view===tab?'page':'false'));
   document.body.classList.toggle('inchat',v==='chat');
+  document.body.classList.toggle('invideo',v==='video');
   $('#fab').hidden=(v==='chat'||v==='create'||v==='admin'||v==='user');
   document.querySelectorAll('video').forEach(x=>{if(!x.closest('#vfeed'))x.pause()});
   scrollTo({top:0});
