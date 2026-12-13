@@ -390,6 +390,18 @@ body.instory{overflow:hidden}
 .sviews .vr{display:flex;align-items:center;gap:10px;padding:7px 0}
 .sviews .vr .who{flex:1;min-width:0}
 .sviews .vr small{color:var(--muted)}
+
+button.stat{font:inherit;color:inherit;cursor:pointer;display:block;width:100%}
+.flrow{display:flex;align-items:center;gap:10px;padding:6px 0}
+.flrow .plink{flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:left}
+.cm .cb{flex:1;min-width:0}
+.cm.rep{margin-left:36px}
+.cact{display:flex;gap:16px;margin-top:2px}
+.cact button{border:0;background:none;padding:2px 0;color:var(--muted);font:inherit;font-size:13px;font-weight:600}
+.cact button.on{color:#e8456b}
+.cinput{flex-wrap:wrap}
+.cinput .replybar{width:100%;margin:0}
+.cinput input{flex:1 1 0}
 </style>
 </head>
 <body>
@@ -545,7 +557,7 @@ const AUDMIME={m4a:'audio/mp4','3gp':'audio/3gpp',amr:'audio/amr',aac:'audio/aac
 
 /* ---------- état ---------- */
 let uid=null,view='feed',chatWith=null,openSheetFor=null;
-const D={notifs:[],notifOk:false,badges:{},avatars:{},stories:[],profiles:{},posts:[],likes:{},comments:{},follows:new Set(),msgs:[],chats:{},chatsOk:false};
+const D={cl:{},notifs:[],notifOk:false,badges:{},avatars:{},stories:[],profiles:{},posts:[],likes:{},comments:{},follows:new Set(),msgs:[],chats:{},chatsOk:false};
 const L={posts:false,err:''};
 const S={xp:0,coins:50,streak:0,last:'',loaded:false};
 let reads={};
@@ -680,10 +692,19 @@ async function loadLikes(){
   D.likes=m;schedule();
 }
 async function loadComments(){
-  const r=await sb.from('comments').select('id,post_id,user_id,body,created_at').order('created_at',{ascending:true}).limit(2000);
+  let r=await sb.from('comments').select('id,post_id,user_id,body,created_at,parent_id').order('created_at',{ascending:true}).limit(2000);
+  if(r.error)r=await sb.from('comments').select('id,post_id,user_id,body,created_at').order('created_at',{ascending:true}).limit(2000);
   if(r.error)return;
-  const m={};r.data.forEach(x=>{(m[x.post_id]=m[x.post_id]||[]).push({id:x.id,uid:x.user_id,text:x.body||'',ts:Date.parse(x.created_at)})});
-  D.comments=m;needProfiles();schedule();
+  const m={};r.data.forEach(x=>{(m[x.post_id]=m[x.post_id]||[]).push({id:String(x.id),uid:x.user_id,text:x.body||'',ts:Date.parse(x.created_at),pid:x.parent_id?String(x.parent_id):''})});
+  D.comments=m;needProfiles();schedule();loadCLikes();
+}
+async function loadCLikes(){
+  try{
+    const r=await sb.from('comment_likes').select('comment_id,user_id').limit(10000);
+    if(r.error||!r.data)return;
+    const m={};r.data.forEach(x=>{(m[String(x.comment_id)]=m[String(x.comment_id)]||{})[x.user_id]=1});
+    D.cl=m;schedule();
+  }catch(e){}
 }
 async function loadFollows(){
   const r=await sb.from('follows').select('follower,followee').limit(5000);
@@ -868,13 +889,14 @@ function renderAll(){
   const lvl=Math.floor(S.xp/LV)+1;
   const myPh=mine.filter(p=>p.t==='photo'&&p.path),myVd=mine.filter(p=>p.t==='video'&&p.path);
   const bad=[['Série de 7',curStreak()>=7],['Niveau 5',lvl>=5],['Créateur',mine.length>0]];
-  setHtml($('#meTop'),'me',`<div class="me"><button class="avbtn" data-act="avatar" aria-label="Changer ma photo">${av(uid,84)}<span class="cam">${ico('cam')}</span></button><h2>${nameHtml(uid)}</h2>${titleOf(uid)?`<span class="pill">${esc(titleOf(uid))}</span>`:''}<span style="color:var(--muted)">Niveau ${lvl}</span><button class="btn ghost" data-act="rename" style="margin-top:8px;padding:8px 16px">Modifier mon nom</button>${D.badges[uid]==='founder'?'<button class="btn" data-act="admin" style="margin-top:8px;padding:8px 16px">Tableau de bord</button>':''}</div>
-  <div class="stats"><div class="stat"><b>${mine.length}</b><span>Publications</span></div><div class="stat"><b>${fans}</b><span>Abonnés</span></div><div class="stat"><b>${fol}</b><span>Abonnements</span></div></div>
+  setHtml($('#meTop'),'me',`<div class="me"><button class="avbtn" data-act="avview" data-u="${esc(uid)}" aria-label="Voir ma photo">${av(uid,84)}<span class="cam" data-act="avatar" role="button" aria-label="Changer ma photo">${ico('cam')}</span></button><h2>${nameHtml(uid)}</h2>${titleOf(uid)?`<span class="pill">${esc(titleOf(uid))}</span>`:''}<span style="color:var(--muted)">Niveau ${lvl}</span><button class="btn ghost" data-act="rename" style="margin-top:8px;padding:8px 16px">Modifier mon nom</button>${D.badges[uid]==='founder'?'<button class="btn" data-act="admin" style="margin-top:8px;padding:8px 16px">Tableau de bord</button>':''}</div>
+  <div class="stats"><div class="stat"><b>${mine.length}</b><span>Publications</span></div><button type="button" class="stat" data-act="flist" data-k="fans" data-u="${esc(uid)}"><b>${fans}</b><span>Abonnés</span></button><button type="button" class="stat" data-act="flist" data-k="fol" data-u="${esc(uid)}"><b>${fol}</b><span>Abonnements</span></button></div>
   <div class="albums">${albumCard('photo',myPh,uid)}${albumCard('video',myVd,uid)}</div>
   <div class="badges">${bad.map(b=>`<span class="bd ${b[1]?'':'lock'}">${b[0]}${b[1]?'':' · à débloquer'}</span>`).join('')}</div>`);
   $('#mineEmpty').hidden=mine.length>0;
   reconcile($('#mine'),mine,'p');
   if(openSheetFor&&$('#cmlist'))fillComments(openSheetFor);
+  if(flCur&&$('#sheet').classList.contains('open'))fillFl();
   if(view==='user'&&profUser)renderUser();
   const da=$('#delAcctBtn');if(da)da.hidden=D.badges[uid]==='founder';
   renderMsgs();renderStories();renderInstall();renderBell();
@@ -925,8 +947,8 @@ function renderUser(){
   const u=profUser;if(!u)return;
   const posts=D.posts.filter(p=>p.uid===u),f=D.follows.has(uid+'>'+u);
   const fol=[...D.follows].filter(k=>k.startsWith(u+'>')).length,fans=[...D.follows].filter(k=>k.endsWith('>'+u)).length;
-  setHtml($('#uTop'),'utop',`<div class="me">${av(u,84)}<h2>${nameHtml(u)}</h2>${titleOf(u)?`<span class="pill">${esc(titleOf(u))}</span>`:''}<div class="row" style="gap:8px;margin-top:8px;justify-content:center"><button class="btn ${f?'ghost':''}" data-act="follow" data-u="${esc(u)}" style="padding:8px 16px">${f?'Abonné':'S’abonner'}</button><button class="btn ghost" data-act="openchat" data-u="${esc(u)}" style="padding:8px 16px">Écrire</button></div></div>
-  <div class="stats"><div class="stat"><b>${posts.length}</b><span>Publications</span></div><div class="stat"><b>${fans}</b><span>Abonnés</span></div><div class="stat"><b>${fol}</b><span>Abonnements</span></div></div>
+  setHtml($('#uTop'),'utop',`<div class="me"><button class="avbtn" data-act="avview" data-u="${esc(u)}" aria-label="Voir la photo">${av(u,84)}</button><h2>${nameHtml(u)}</h2>${titleOf(u)?`<span class="pill">${esc(titleOf(u))}</span>`:''}<div class="row" style="gap:8px;margin-top:8px;justify-content:center"><button class="btn ${f?'ghost':''}" data-act="follow" data-u="${esc(u)}" style="padding:8px 16px">${f?'Abonné':'S’abonner'}</button><button class="btn ghost" data-act="openchat" data-u="${esc(u)}" style="padding:8px 16px">Écrire</button></div></div>
+  <div class="stats"><div class="stat"><b>${posts.length}</b><span>Publications</span></div><button type="button" class="stat" data-act="flist" data-k="fans" data-u="${esc(u)}"><b>${fans}</b><span>Abonnés</span></button><button type="button" class="stat" data-act="flist" data-k="fol" data-u="${esc(u)}"><b>${fol}</b><span>Abonnements</span></button></div>
   <div class="albums">${albumCard('photo',albumList('photo',u),u)}${albumCard('video',albumList('video',u),u)}</div>`);
   $('#uEmpty').hidden=posts.length>0;
   reconcile($('#uPosts'),posts,'p');
@@ -1033,7 +1055,7 @@ async function adRpc(fn,args,msg){
   const r=await sb.rpc(fn,args);if(r.error)throw r.error;
   await Promise.all([loadAdmin(),loadProfiles(),loadPosts()]);toast(msg);
 }
-function closeSheet(){curAlbum=null;$('#sheet').classList.remove('open');$('#shade').classList.remove('open');openSheetFor=null;ovRelease()}
+function closeSheet(){curAlbum=null;$('#sheet').classList.remove('open');$('#shade').classList.remove('open');openSheetFor=null;flCur=null;cmReply=null;ovRelease()}
 $('#shade').addEventListener('click',closeSheet);
 addEventListener('keydown',e=>{if(e.key==='Escape'){closeSheet();closePicker()}});
 const busy=new Set();
@@ -1053,19 +1075,50 @@ function errText(e){
   return 'Action impossible'+d;
 }
 
+let cmReply=null;
+function cmFind(id){for(const k in D.comments){const c=D.comments[k].find(x=>x.id===id);if(c)return c}return null}
+function cmRow(c,rep){
+  const lk=D.cl[c.id]||{},n=Object.keys(lk).length,mine=uid in lk;
+  return `<div class="cm ${rep?'rep':''}">${av(c.uid,rep?28:34)}<div class="cb"><small><span data-act="profile" data-u="${esc(c.uid)}" style="font-weight:700;color:var(--fg)">${nameHtml(c.uid)}</span> · ${esc(rel(c.ts))}</small><p>${esc(c.text)}</p><div class="cact"><button type="button" class="${mine?'on':''}" data-act="clike" data-id="${esc(c.id)}">${mine?'♥':'♡'} ${n?fmt(n):'J’aime'}</button><button type="button" data-act="creply" data-id="${esc(c.id)}">Répondre</button></div></div></div>`;
+}
 function fillComments(id){
   const l=D.comments[id]||[];
-  $('#cmlist').innerHTML=l.length?l.map(c=>`<div class="cm">${av(c.uid,34)}<div><small><span data-act="profile" data-u="${esc(c.uid)}" style="font-weight:700;color:var(--fg)">${nameHtml(c.uid)}</span> · ${esc(rel(c.ts))}</small><p>${esc(c.text)}</p></div></div>`).join(''):'<div class="empty">Sois le premier à commenter (+5 XP).</div>';
+  const ids=new Set(l.map(c=>c.id));
+  const roots=l.filter(c=>!c.pid||!ids.has(c.pid));
+  const kids={};l.forEach(c=>{if(c.pid&&ids.has(c.pid))(kids[c.pid]=kids[c.pid]||[]).push(c)});
+  $('#cmlist').innerHTML=l.length?roots.map(c=>cmRow(c,false)+(kids[c.id]||[]).map(k=>cmRow(k,true)).join('')).join(''):'<div class="empty">Sois le premier à commenter (+5 XP).</div>';
+}
+function setCmReply(c){
+  const root=c.pid||c.id;
+  cmReply={pid:root};
+  const fn=nm(c.uid).split(' ')[0];
+  const bar=$('#cmRb');bar.querySelector('b').textContent='Réponse à '+nm(c.uid);bar.querySelector('span').textContent=c.text;bar.classList.add('on');
+  const i=$('#cmin');i.value=c.pid?'@'+fn+' ':'';i.focus();
+}
+function clearCmReply(){cmReply=null;const b=$('#cmRb');if(b)b.classList.remove('on')}
+async function toggleCLike(id){
+  const m=D.cl[id]=D.cl[id]||{};
+  if(uid in m){
+    delete m[uid];schedule();
+    const r=await sb.from('comment_likes').delete().eq('comment_id',id).eq('user_id',uid);
+    if(r.error){loadCLikes();throw r.error}
+  }else{
+    m[uid]=1;schedule();
+    const r=await sb.from('comment_likes').insert({comment_id:id});
+    if(r.error){delete m[uid];schedule();toast('J’aime impossible : le SQL n’a pas été exécuté ?');throw r.error}
+  }
 }
 function commentSheet(id){
-  openSheetFor=id;
-  openSheet(`<h2>Commentaires</h2><div id="cmlist"></div><form class="cinput" id="cmform"><input id="cmin" maxlength="140" placeholder="Ajoute un commentaire" aria-label="Commentaire"><button class="btn" type="submit">Envoyer</button></form>`);
+  openSheetFor=id;cmReply=null;
+  openSheet(`<h2>Commentaires</h2><div id="cmlist"></div><form class="cinput" id="cmform"><div class="replybar" id="cmRb"><div class="rb-t"><b></b><span></span></div><button type="button" id="cmRx" aria-label="Annuler la réponse">✕</button></div><input id="cmin" maxlength="140" placeholder="Ajoute un commentaire" aria-label="Commentaire"><button class="btn" type="submit">Envoyer</button></form>`);
   fillComments(id);
+  $('#cmRx').addEventListener('click',()=>{clearCmReply();$('#cmin').value=''});
   $('#cmform').addEventListener('submit',e=>{
     e.preventDefault();const v=$('#cmin').value.trim();if(!v)return;
-    $('#cmin').value='';
+    const row={post_id:id,body:v};if(cmReply)row.parent_id=cmReply.pid;
+    $('#cmin').value='';clearCmReply();
     guarded('cm',async()=>{
-      const r=await sb.from('comments').insert({post_id:id,body:v});
+      const r=await sb.from('comments').insert(row);
       if(r.error)throw r.error;
       addXp(5);toast('+5 XP');loadComments();
     });
@@ -1175,6 +1228,10 @@ document.addEventListener('click',e=>{
   else if(a==='adpost'){const i=b.dataset.id;if(!confirm('Supprimer cette publication ?'))return;guarded('adp'+i,()=>adRpc('admin_delete_post',{pid:i},'Publication supprimée'))}
   else if(a==='album')albumSheet(b.dataset.k,b.dataset.u);
   else if(a==='albumitem')albumItem(b.dataset.id);
+  else if(a==='avview'){const u=b.dataset.u,ap=D.avatars[u];if(ap)openLB([ap],0,null,u);else if(u===uid)pickAvatar();else toast('Cette personne n’a pas de photo de profil')}
+  else if(a==='flist'){flCur={k:b.dataset.k,u:b.dataset.u};openSheet('<h2 id="flh"></h2><div id="flbody"></div>');fillFl()}
+  else if(a==='clike'){const c=cmFind(id);if(c)guarded('cl'+id,()=>toggleCLike(id))}
+  else if(a==='creply'){const c=cmFind(id);if(c)setCmReply(c)}
   else if(a==='photo'){const po=byId(id);if(po&&po.path)openLB(String(po.path).split('|').filter(Boolean),+b.dataset.i||0,id)}
   else if(a==='gotoq'){const t=document.querySelector('#chatList [data-k="'+CSS.escape(id)+'"]');if(t){t.scrollIntoView({block:'center',behavior:'smooth'});t.classList.add('flash');setTimeout(()=>t.classList.remove('flash'),1400)}}
   else if(a==='albumback'){if(curAlbum)albumSheet(curAlbum.k,curAlbum.u)}
@@ -1338,10 +1395,17 @@ function msgBody(x){
 
 
 /* ---------- visionneuse plein écran ---------- */
-let lbS=null;
-function openLB(paths,i,id){
+let lbS=null,flCur=null;
+function fillFl(){
+  if(!flCur||!$('#flbody'))return;
+  const {k,u}=flCur;
+  const l=[...D.follows].filter(x=>k==='fans'?x.endsWith('>'+u):x.startsWith(u+'>')).map(x=>k==='fans'?x.split('>')[0]:x.split('>')[1]).sort((a,b)=>nm(a).localeCompare(nm(b)));
+  $('#flh').textContent=(k==='fans'?'Abonnés':'Abonnements')+' · '+l.length;
+  $('#flbody').innerHTML=l.length?l.map(t=>`<div class="flrow"><button type="button" class="plink" data-act="profile" data-u="${esc(t)}">${av(t,40)}<div class="who"><b>${nameHtml(t)}</b></div></button>${t===uid?'':`<button type="button" class="follow ${D.follows.has(uid+'>'+t)?'on':''}" data-act="follow" data-u="${esc(t)}">${D.follows.has(uid+'>'+t)?'Abonné':'Suivre'}</button>`}</div>`).join(''):`<div class="empty" style="margin-top:10px">${k==='fans'?(u===uid?'Personne ne te suit encore. Partage Nuvalk !':'Aucun abonné pour l’instant.'):(u===uid?'Tu ne suis personne pour l’instant.':'Cette personne ne suit personne.')}</div>`;
+}
+function openLB(paths,i,id,avu){
   if(!paths.length)return;
-  lbS={paths,i:Math.max(0,Math.min(i,paths.length-1)),id,sc:1,tx:0,ty:0};
+  lbS={paths,i:Math.max(0,Math.min(i,paths.length-1)),id,av:avu||null,sc:1,tx:0,ty:0};
   const tr=$('#lbTrack');
   tr.innerHTML=paths.map(q=>`<div class="lb-s"><img src="${esc(postUrl(q))}" alt="Photo" draggable="false"></div>`).join('');
   ovPush();$('#lb').hidden=false;
@@ -1354,6 +1418,11 @@ function closeLB(){
 }
 function lbRefresh(){
   if(!lbS)return;
+  if(lbS.av){
+    const u=lbS.av,h=`<div class="lbl"><b>${esc(nm(u))}</b></div>${u===uid?'<button type="button" data-lb="avatar">Changer la photo</button>':''}`;
+    if(lbS.h!==h){$('#lbBot').innerHTML=h;lbS.h=h}
+    $('#lbCount').textContent='';return;
+  }
   const p=byId(lbS.id);if(!p)return;
   const l=likeInfo(p.id);
   $('#lbCount').textContent=lbS.paths.length>1?(lbS.i+1)+' / '+lbS.paths.length:'';
@@ -1397,6 +1466,7 @@ function lbRefresh(){
     else tr.style.overflowX='hidden';
   },{passive:true});
   function lbLike(t){
+    if(lbS.av)return;
     const p=byId(lbS.id);if(!p)return;
     const l=likeInfo(p.id);
     if(!l.mine)guarded('like'+p.id,()=>toggleLike(p.id,$('#lbBot button')||document.body));
@@ -1405,6 +1475,7 @@ function lbRefresh(){
   $('#lb').addEventListener('click',e=>{
     const b=e.target.closest('[data-lb]');if(!b)return;
     if(b.dataset.lb==='close'){if(!$('#sheet').classList.contains('open')&&$('#story').hidden&&history.state&&history.state.o)history.back();else closeLB()}
+    else if(b.dataset.lb==='avatar'){closeLB();pickAvatar()}
     else if(b.dataset.lb==='like'&&lbS){const p=byId(lbS.id);if(p)guarded('like'+p.id,()=>toggleLike(p.id,b))}
   });
 })();
