@@ -269,8 +269,8 @@ body.inchat.nocomp .composer{display:none}
 .mt{font-size:11px;color:var(--muted)}
 .composer{position:fixed;left:0;right:0;bottom:0;z-index:36;background:var(--surface);border-top:1px solid var(--line);padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));display:none}
 body.inchat .composer{display:block}
-.composer-in{max-width:560px;margin:0 auto;display:flex;gap:8px;align-items:center}
-.composer input{flex:1;min-width:0;background:var(--surface2);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:11px 14px;font:inherit;font-size:16px}
+.composer-in{max-width:560px;margin:0 auto;display:flex;gap:8px;align-items:flex-end}
+.composer input,.composer textarea{flex:1;min-width:0;background:var(--surface2);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:11px 14px;font:inherit;font-size:16px}
 .ci{width:42px;height:42px;flex:none;border-radius:14px;background:var(--surface2);border:1px solid var(--line);display:grid;place-items:center;color:var(--fg)}
 .ci[hidden]{display:none}
 .ci.send{background:var(--accent);color:var(--accent-ink);border-color:transparent}
@@ -335,6 +335,13 @@ body.instory{overflow:hidden}
 .chip.bell .ico{width:18px;height:18px}
 .bbadge{position:absolute;top:-6px;right:-5px;min-width:18px;height:18px;border-radius:9px;background:var(--love);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;padding:0 5px}
 .nitem b{white-space:normal!important}
+
+.composer textarea{display:block;resize:none;line-height:1.35;max-height:120px;min-height:46px;overflow-y:auto}
+.bub{white-space:pre-wrap}
+.who .sub{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who .sub.on{color:#2fa45a;font-weight:600}
+.who .sub.typ{color:var(--accent);font-weight:600;font-style:italic}
+.who .sub .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#2fa45a;margin-right:5px;vertical-align:baseline}
 </style>
 </head>
 <body>
@@ -353,6 +360,7 @@ body.instory{overflow:hidden}
       <label class="terms" id="aTermsRow" hidden><input type="checkbox" id="aTerms"><span>J’accepte les <a href="#" data-act="terms" style="text-decoration:underline">conditions d’utilisation et la politique de confidentialité</a> (13 ans minimum).</span></label>
       <p class="err" id="aErr" role="alert" hidden></p>
       <button class="btn" id="aBtn" type="submit">Se connecter</button>
+      <button class="btn ghost" id="aResend" type="button" hidden>Renvoyer l’e-mail de confirmation</button>
       <button class="linkb" id="aForgot" type="button">Mot de passe oublié ?</button>
     </form>
     <form id="recForm" class="card" hidden>
@@ -399,11 +407,11 @@ body.instory{overflow:hidden}
         <img id="prev" class="preview" alt="Aperçu de la photo" hidden>
         <video id="pvid" class="preview" controls playsinline muted hidden></video>
         <button class="btn" id="publish">Publier et gagner 20 XP</button>
-        <button class="btn ghost" data-view="feed">Annuler</button>
+        <button class="btn ghost" data-act="back" type="button">Annuler</button>
       </div>
     </section>
     <section class="view" id="v-admin" hidden>
-      <div class="mhead"><button class="btn ghost" data-view="me" style="padding:8px 14px">Retour</button><h2>Tableau de bord</h2><button class="btn" data-act="adrefresh" style="padding:8px 14px">Actualiser</button></div>
+      <div class="mhead"><button class="btn ghost" data-act="back" style="padding:8px 14px">Retour</button><h2>Tableau de bord</h2><button class="btn" data-act="adrefresh" style="padding:8px 14px">Actualiser</button></div>
       <p style="color:var(--muted);font-size:13px;margin:0 0 6px">Réservé au fondateur. Les messages privés ne sont jamais visibles : seul leur nombre est compté.</p>
       <div id="adBox"><div class="empty">Chargement…</div></div>
     </section>
@@ -430,7 +438,7 @@ body.instory{overflow:hidden}
 <button class="fab" id="fab" data-view="create" aria-label="Publier" hidden></button>
 <form class="composer" id="chatForm"><div class="composer-in">
   <button type="button" class="ci" id="attachBtn" aria-label="Joindre un fichier"></button>
-  <input id="chatIn" maxlength="500" placeholder="Écris un message" autocomplete="off" aria-label="Message">
+  <textarea id="chatIn" rows="1" maxlength="500" placeholder="Écris un message" autocomplete="off" aria-label="Message" enterkeyhint="enter"></textarea>
   <span id="recTime" hidden>0:00</span>
   <button type="button" class="ci" id="recBtn" aria-label="Enregistrer un message vocal"></button>
   <button type="submit" class="ci send" id="sendBtn" aria-label="Envoyer" hidden></button>
@@ -658,9 +666,10 @@ async function answerChat(o,status){
   schedule();
 }
 async function loadMsgs(){
-  const r=await sb.from('messages').select('id,sender,receiver,kind,body,media_path,created_at').order('created_at',{ascending:true}).limit(1000);
+  let r=await sb.from('messages').select('id,sender,receiver,kind,body,media_path,created_at,read_at').order('created_at',{ascending:true}).limit(1000);
+  if(r.error)r=await sb.from('messages').select('id,sender,receiver,kind,body,media_path,created_at').order('created_at',{ascending:true}).limit(1000);
   if(r.error)return;
-  D.msgs=r.data.map(x=>({id:x.id,from:x.sender,to:x.receiver,k:x.kind,text:x.body||'',path:x.media_path||'',ts:Date.parse(x.created_at)}));
+  D.msgs=r.data.map(x=>({id:x.id,from:x.sender,to:x.receiver,k:x.kind,text:x.body||'',path:x.media_path||'',ts:Date.parse(x.created_at),rd:x.read_at?Date.parse(x.read_at):0}));
   needProfiles();schedule();
 }
 function subscribe(){
@@ -817,9 +826,9 @@ const TABS=[['feed','home','Accueil'],['video','play','Vidéos'],['photo','img',
 const VIEWS=['feed','video','photo','msgs','chat','me','create','admin','user'];
 $('#nav').innerHTML=TABS.map(t=>`<button class="nb" data-view="${t[0]}" aria-label="${t[2]}">${ico(t[1])}<span>${t[2]}</span></button>`).join('');
 $('#fab').innerHTML=ico('plus');$('#attachBtn').innerHTML=ico('clip');$('#recBtn').innerHTML=ico('mic');$('#sendBtn').innerHTML=ico('send');$('#backBtn').innerHTML=ico('back');
-function go(v){
-  view=v;
-  if(v!=='chat')chatWith=null;
+function go(v,o){
+  const prev=view;view=v;
+  if(v!=='chat'){chatWith=null;leaveTyping()}
   VIEWS.forEach(n=>{$('#v-'+n).hidden=n!==v});
   const tab=v==='chat'?'msgs':v==='admin'?'me':v==='user'?(profFrom==='msgs'?'msgs':'feed'):v;
   document.querySelectorAll('.nb').forEach(b=>b.setAttribute('aria-current',b.dataset.view===tab?'page':'false'));
@@ -827,10 +836,11 @@ function go(v){
   $('#fab').hidden=(v==='chat'||v==='create'||v==='admin'||v==='user');
   document.querySelectorAll('video').forEach(x=>{if(!x.closest('#vfeed'))x.pause()});
   scrollTo({top:0});
+  navPush(prev,v,o);
 }
 
 /* ---------- feuilles ---------- */
-function openSheet(html){$('#sheetBody').innerHTML=html;$('#shade').classList.add('open');requestAnimationFrame(()=>$('#sheet').classList.add('open'))}
+function openSheet(html){ovPush();$('#sheetBody').innerHTML=html;$('#shade').classList.add('open');requestAnimationFrame(()=>$('#sheet').classList.add('open'))}
 let profUser=null,profFrom='feed',sTimer=0;
 const HT=/#[\p{L}\p{N}_]{2,30}/gu;
 function tagify(raw){let out='',last=0;String(raw).replace(HT,(m,off)=>{out+=esc(raw.slice(last,off))+`<a class="ht" data-act="tag" data-t="${esc(m)}">${esc(m)}</a>`;last=off+m.length;return m});return out+esc(String(raw).slice(last))}
@@ -963,7 +973,7 @@ async function adRpc(fn,args,msg){
   const r=await sb.rpc(fn,args);if(r.error)throw r.error;
   await Promise.all([loadAdmin(),loadProfiles(),loadPosts()]);toast(msg);
 }
-function closeSheet(){curAlbum=null;$('#sheet').classList.remove('open');$('#shade').classList.remove('open');openSheetFor=null}
+function closeSheet(){curAlbum=null;$('#sheet').classList.remove('open');$('#shade').classList.remove('open');openSheetFor=null;ovRelease()}
 $('#shade').addEventListener('click',closeSheet);
 addEventListener('keydown',e=>{if(e.key==='Escape'){closeSheet();closePicker()}});
 const busy=new Set();
@@ -1086,7 +1096,7 @@ document.addEventListener('click',e=>{
     });
   }
   else if(a==='profile'){closeSheet();openProfile(b.dataset.u)}
-  else if(a==='uback')go(profFrom&&profFrom!=='user'?profFrom:'feed');
+  else if(a==='uback')navBack();
   else if(a==='search')searchSheet('');
   else if(a==='tag'){const t=b.dataset.t,i=$('#sIn');if(i&&$('#sheet').classList.contains('open')){i.value=t;i.dispatchEvent(new Event('input'))}else searchSheet(t)}
   else if(a==='theme')cycleTheme();
@@ -1116,7 +1126,7 @@ document.addEventListener('click',e=>{
   else if(a==='openstory')openStory(b.dataset.u);
   else if(a==='install')doInstall();
   else if(a==='hideinstall'){instDismissed=true;try{localStorage.setItem('nuvalk_inst','1')}catch(x){}renderInstall()}
-  else if(a==='back')go('msgs');
+  else if(a==='back')navBack();
   else if(a==='logout'){disablePush().then(()=>sb.auth.signOut()).then(()=>location.reload())}
   else if(a==='follow'){
     const u=b.dataset.u,key=uid+'>'+u,has=D.follows.has(key);
@@ -1234,9 +1244,124 @@ function msgBody(x){
   if(x.k==='voice')return `<audio controls preload="none" data-cpath="${p}" data-attr="src"></audio>`;
   return `<a class="file" target="_blank" rel="noopener" data-cpath="${p}" data-attr="href">${esc(x.text||'Document')}</a>`;
 }
+
+/* ---------- retour étape par étape ---------- */
+const TABSET=new Set(['feed','video','photo','msgs','me']);
+let ovPushed=false,popping=false;
+function navPush(prev,v,o){
+  if(o&&o.pop)return;
+  if(prev===v)return;
+  const st=history.state||{nv:1,d:0};
+  const info={nv:1,v,d:(st.d||0)+1,c:v==='chat'?chatWith:null,u:v==='user'?profUser:null};
+  if(TABSET.has(prev)&&TABSET.has(v)&&prev!=='feed'&&!st.stale&&!st.o){info.d=st.d||0;history.replaceState(info,'')}
+  else history.pushState(info,'');
+}
+function navBack(){const s=history.state;if(s&&s.nv&&s.d>0)history.back();else go('feed')}
+function ovOpen(){return $('#sheet').classList.contains('open')||!$('#story').hidden}
+function ovPush(){
+  if(ovPushed)return;ovPushed=true;
+  const st=history.state||{nv:1,d:0};
+  history.pushState({nv:1,o:1,v:view,d:(st.d||0)+1},'');
+}
+function ovRelease(){
+  if(popping||!ovPushed||ovOpen())return;
+  ovPushed=false;
+  const st=history.state;
+  if(st&&st.o)history.replaceState(Object.assign({},st,{stale:1}),'');
+  setTimeout(()=>{const s=history.state;if(s&&s.stale&&!ovPushed)history.back()},0);
+}
+history.replaceState({nv:1,v:'feed',d:0},'');
+addEventListener('popstate',e=>{
+  const s=e.state;
+  if(ovPushed){
+    popping=true;ovPushed=false;
+    try{closeSheet();if(!$('#story').hidden)closeStory()}finally{popping=false}
+    if(s&&(s.stale||s.o))history.back();
+    return;
+  }
+  if(!uid||!s||!s.nv)return;
+  if(s.o||s.stale){history.back();return}
+  let v=s.v||'feed';
+  if(v==='chat'){
+    if(!s.c)v='msgs';
+    else if(chatWith!==s.c){$('#chatList').innerHTML='';delete cache.chatwho;chatWith=s.c;joinTyping(s.c);fetchSeen(s.c)}
+  }
+  if(v==='user'){if(!s.u)v='feed';else profUser=s.u}
+  go(v,{pop:true});
+  if(v==='chat')renderChat();
+  if(v==='user')renderUser();
+});
+
+/* ---------- présence, vu, écrit… ---------- */
+const PR={online:new Set(),seen:{},typing:{},ch:null,tch:null,tok:false,lastSent:0,mark:{busy:false,fail:false}};
+function fmtSeen(ts){
+  const d=new Date(ts),n=new Date(),df=Date.now()-ts;
+  if(df<60000)return 'Vu à l’instant';
+  if(df<3600000)return 'Vu il y a '+Math.floor(df/60000)+' min';
+  const day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime();
+  const dd=Math.round((day(n)-day(d))/86400000);
+  if(dd<=0)return 'Vu aujourd’hui à '+hm(ts);
+  if(dd===1)return 'Vu hier à '+hm(ts);
+  return 'Vu le '+d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' à '+hm(ts);
+}
+function subInfo(o){
+  if(PR.typing[o]&&PR.typing[o]>Date.now())return {t:'écrit…',c:'typ'};
+  if(PR.online.has(o))return {t:'en ligne',c:'on'};
+  const s=PR.seen[o];if(s)return {t:fmtSeen(s),c:''};
+  return {t:'',c:''};
+}
+async function fetchSeen(o){
+  try{const r=await sb.from('presence_seen').select('seen').eq('user_id',o).maybeSingle();
+    if(r&&r.data&&r.data.seen){PR.seen[o]=Date.parse(r.data.seen);schedule()}}catch(x){}
+}
+function startPresence(){
+  if(PR.ch)return;
+  const ch=sb.channel('nuvalk-presence',{config:{presence:{key:uid}}});
+  ch.on('presence',{event:'sync'},()=>{
+    const prev=PR.online;PR.online=new Set(Object.keys(ch.presenceState()));
+    if(view==='chat'&&chatWith&&prev.has(chatWith)&&!PR.online.has(chatWith))fetchSeen(chatWith);
+    schedule();
+  });
+  ch.subscribe(st=>{if(st==='SUBSCRIBED'&&document.visibilityState==='visible')ch.track({at:Date.now()})});
+  PR.ch=ch;
+  const touch=()=>{try{Promise.resolve(sb.rpc('touch_seen')).then(()=>{},()=>{})}catch(x){}};
+  touch();
+  setInterval(()=>{if(document.visibilityState==='visible'){touch();if(view==='chat'&&chatWith)fetchSeen(chatWith)}},60000);
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='visible'){ch.track({at:Date.now()});touch();if(view==='chat'){markRead();if(chatWith)fetchSeen(chatWith)}}
+    else{ch.untrack();touch()}
+  });
+  addEventListener('pagehide',()=>{try{ch.untrack()}catch(x){}touch()});
+}
+function joinTyping(o){
+  leaveTyping();
+  const ch=sb.channel('typing-'+[uid,o].sort().join('-'));
+  ch.on('broadcast',{event:'typing'},p=>{
+    if(p&&p.payload&&p.payload.from===o){PR.typing[o]=Date.now()+3500;schedule();setTimeout(schedule,3700)}
+  });
+  ch.subscribe(st=>{PR.tok=(st==='SUBSCRIBED')});
+  PR.tch=ch;
+}
+function leaveTyping(){if(PR.tch){try{sb.removeChannel(PR.tch)}catch(x){}PR.tch=null;PR.tok=false}}
+function sendTyping(){
+  if(!PR.tch||!PR.tok||Date.now()-PR.lastSent<2000)return;
+  PR.lastSent=Date.now();
+  try{PR.tch.send({type:'broadcast',event:'typing',payload:{from:uid}})}catch(x){}
+}
+async function markRead(){
+  const o=chatWith;
+  if(!o||view!=='chat'||document.visibilityState!=='visible'||PR.mark.busy||PR.mark.fail||chatState(o)!=='open')return;
+  const un=D.msgs.filter(x=>x.from===o&&x.to===uid&&!x.rd);
+  if(!un.length)return;
+  PR.mark.busy=true;
+  try{const r=await sb.rpc('mark_read',{other:o});if(r&&r.error)throw r.error;const n=Date.now();un.forEach(x=>{x.rd=n})}
+  catch(e){PR.mark.fail=true}
+  PR.mark.busy=false;
+}
 function renderChat(){
   const o=chatWith;if(!o)return;
-  setHtml($('#chatWho'),'chatwho',`<button class="plink" data-act="profile" data-u="${esc(o)}">${av(o,38)}<div class="who"><b>${nameHtml(o)}</b></div></button>`);
+  const si=subInfo(o);
+  setHtml($('#chatWho'),'chatwho',`<button class="plink" data-act="profile" data-u="${esc(o)}">${av(o,38)}<div class="who"><b>${nameHtml(o)}</b>${si.t?`<span class="sub ${si.c}">${si.c==='on'?'<i class="dot"></i>':''}${esc(si.t)}</span>`:''}</div></button>`);
   const list=D.msgs.filter(x=>(x.from===o&&x.to===uid)||(x.from===uid&&x.to===o));
   const st=chatState(o);const fn=esc(nm(o).split(' ')[0]);
   const NOTE={new:`Ton premier message sera envoyé comme demande. ${fn} devra l’accepter avant que vous puissiez discuter. Envoie d’abord un message texte.`,
@@ -1258,8 +1383,17 @@ function renderChat(){
     const el=document.createElement('div');el.dataset.k=x.id;el.className='msg '+(x.from===uid?'me':'them');
     el.innerHTML=`<div class="bub">${msgBody(x)}</div><span class="mt">${esc(hm(x.ts))}</span>`;
     box.appendChild(el);added=true;
+    if(x.from===o)PR.typing[o]=0;
     if(x.path)hydrate(el).then(()=>{if(view==='chat')scrollTo({top:document.body.scrollHeight})});
   });
+  const byk=new Map(list.map(x=>[x.id,x]));
+  const meEls=[...box.querySelectorAll('.msg.me')],lastMe=meEls[meEls.length-1];
+  meEls.forEach(el=>{
+    const x=byk.get(el.dataset.k),mt=el.querySelector('.mt');if(!x||!mt)return;
+    const t=hm(x.ts)+(el===lastMe?(x.rd?' · Vu ✓✓':' · Envoyé'):'');
+    if(mt.textContent!==t)mt.textContent=t;
+  });
+  if(view==='chat')markRead();
   const lastIn=list.filter(x=>x.to===uid).reduce((m,x)=>Math.max(m,x.ts),0);
   if(lastIn>(reads[o]||0)){reads[o]=Date.now();saveReads()}
   if(added&&view==='chat')requestAnimationFrame(()=>scrollTo({top:document.body.scrollHeight}));
@@ -1267,7 +1401,7 @@ function renderChat(){
 function openChat(u){
   if(!u)return;
   $('#chatList').innerHTML='';delete cache.chatwho;
-  go('chat');chatWith=u;reads[u]=Date.now();saveReads();renderChat();
+  chatWith=u;go('chat');reads[u]=Date.now();saveReads();joinTyping(u);fetchSeen(u);renderChat();
 }
 function peopleSheet(){
   openSheet(`<h2>Nouveau message</h2><input class="search" id="psearch" placeholder="Chercher une personne" aria-label="Chercher une personne" autocomplete="off"><div id="plist"></div>`);
@@ -1291,10 +1425,12 @@ function syncComposer(){
   const has=$('#chatIn').value.trim().length>0;
   $('#sendBtn').hidden=!has;$('#recBtn').hidden=has&&!rec;
 }
-$('#chatIn').addEventListener('input',syncComposer);
+function growIn(){const t=$('#chatIn');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,120)+'px'}
+$('#chatIn').addEventListener('input',()=>{syncComposer();growIn();if($('#chatIn').value.trim()&&chatWith&&chatState(chatWith)==='open')sendTyping()});
+$('#chatIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('#chatForm').requestSubmit?$('#chatForm').requestSubmit():$('#sendBtn').click()}});
 $('#chatForm').addEventListener('submit',e=>{
   e.preventDefault();const v=$('#chatIn').value.trim();if(!v)return;
-  $('#chatIn').value='';syncComposer();
+  $('#chatIn').value='';growIn();syncComposer();$('#chatIn').focus();
   guarded('send'+Date.now(),()=>sendMsg({kind:'text',body:v.slice(0,500)}));
 });
 const PICK={photo:{accept:'image/*',capture:true},video:{accept:'video/*',capture:true},gallery:{accept:'image/*,video/*'},voice:{accept:'audio/*',capture:true},doc:{accept:'application/pdf,text/*,.pdf,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip'}};
@@ -1432,13 +1568,13 @@ function openStory(u){
   const g=storyGroups().find(x=>x.u===u);if(!g)return;
   let i=g.list.findIndex(s=>!seen[s.id]);if(i<0)i=0;
   sv={list:g.list.slice(),i,el:0,last:0,dur:5000,paused:false,raf:0};
-  $('#story').hidden=false;document.body.classList.add('instory');showStory();
+  ovPush();$('#story').hidden=false;document.body.classList.add('instory');showStory();
 }
 function closeStory(){
   if(sv)cancelAnimationFrame(sv.raf);
   sv=null;$('#story').hidden=true;document.body.classList.remove('instory');
   const v=$('#storyMedia video');if(v)v.pause();
-  $('#storyMedia').innerHTML='';renderStories();
+  $('#storyMedia').innerHTML='';renderStories();ovRelease();
 }
 function showStory(){
   if(!sv)return;
@@ -1672,7 +1808,7 @@ $('#tabSignup').addEventListener('click',()=>setMode('signup'));
 function authErr(m,ok){const e=$('#aErr');e.textContent=m;e.hidden=false;e.classList.toggle('good',!!ok)}
 function authMsg(e){
   const m=String((e&&e.message)||'');
-  if(/not confirmed/i.test(m))return 'Confirme d’abord ton adresse e-mail : ouvre le message que nous t’avons envoyé.';
+  if(/not confirmed/i.test(m)){$('#aResend').hidden=false;return 'Ton adresse e-mail n’est pas encore confirmée. Ouvre le message que nous t’avons envoyé (regarde aussi dans les spams et le courrier indésirable), ou renvoie-le.'}
   if(/sending|smtp/i.test(m))return 'L’e-mail n’a pas pu être envoyé. Réessaie plus tard.';
   if(/email rate|over_email/i.test(m))return 'Trop d’e-mails envoyés. Réessaie dans une heure.';
   if(/invalid login/i.test(m))return 'E-mail ou mot de passe incorrect.';
@@ -1695,7 +1831,7 @@ $('#authForm').addEventListener('submit',async e=>{
       const r=await sb.auth.signUp({email,password,options:{data:{name}}});
       if(r.error)throw r.error;
       if(r.data.session)start(r.data.session.user);
-      else{authErr('Compte créé. Vérifie ta boîte e-mail pour confirmer, puis connecte-toi.',true);setMode('login')}
+      else{setMode('login');authErr('Compte créé. Un e-mail de confirmation a été envoyé à '+email+'. Ouvre-le pour confirmer (regarde aussi dans les spams et le courrier indésirable), puis connecte-toi.',true);$('#aResend').hidden=false}
     }else{
       const r=await sb.auth.signInWithPassword({email,password});
       if(r.error)throw r.error;
@@ -1705,6 +1841,24 @@ $('#authForm').addEventListener('submit',async e=>{
   finally{btn.disabled=false}
 });
 
+let resendT=0;
+$('#aResend').addEventListener('click',async()=>{
+  const email=$('#aEmail').value.trim();
+  if(!email){authErr('Écris ton adresse e-mail dans le champ ci-dessus.');return}
+  if(Date.now()-resendT<60000){authErr('Patiente une minute avant de renvoyer l’e-mail.');return}
+  resendT=Date.now();
+  const r=await sb.auth.resend({type:'signup',email});
+  if(r.error)authErr(authMsg(r.error));
+  else authErr('E-mail renvoyé à '+email+'. Regarde aussi dans les spams et le courrier indésirable.',true);
+});
+try{
+  const h=new URLSearchParams((location.hash||'').replace(/^#/,''));
+  const ec=h.get('error_code')||'';
+  if(h.get('error')||ec){
+    history.replaceState(null,'',location.pathname);
+    window.__linkErr=/expired|invalid/i.test(ec+(h.get('error_description')||''))?'Le lien de l’e-mail a expiré ou a déjà été utilisé. Essaie de te connecter : si ton adresse est déjà confirmée, ça marchera. Sinon, renvoie l’e-mail de confirmation.':'Le lien de l’e-mail n’a pas fonctionné. Essaie de te connecter, ou renvoie l’e-mail.';
+  }
+}catch(x){}
 function showRecovery(){
   $('#auth').hidden=false;$('#app').hidden=true;$('#authForm').hidden=true;document.querySelector('.seg').hidden=true;$('#recForm').hidden=false;
 }
@@ -1730,7 +1884,7 @@ async function start(user){
   $('#auth').hidden=true;$('#app').hidden=false;
   go('feed');renderAll();
   await Promise.all([loadProfiles(),loadPosts(),loadLikes(),loadComments(),loadFollows(),loadMsgs(),loadChats(),loadProgress(),loadStories(),loadNotifs()]);
-  subscribe();schedule();
+  subscribe();startPresence();schedule();
   if('Notification' in window&&Notification.permission==='granted')enablePush(false);
   setInterval(()=>{if(document.visibilityState==='visible')schedule()},60000);
 }
@@ -1739,6 +1893,7 @@ async function start(user){
   if(!sb){$('#auth').hidden=false;authErr('Impossible de charger la connexion. Vérifie ta connexion Internet et recharge la page.');return}
   sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')showRecovery();if(ev==='SIGNED_OUT'&&started)location.reload()});
   const r=await sb.auth.getSession();
+  if(window.__linkErr){$('#auth').hidden=false;authErr(window.__linkErr);$('#aResend').hidden=false}
   if(window.__rec)showRecovery();
   else if(r.data&&r.data.session)start(r.data.session.user);
   else $('#auth').hidden=false;
