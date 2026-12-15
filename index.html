@@ -415,6 +415,24 @@ body.invideo .fab{width:46px;height:46px;bottom:calc(146px + env(safe-area-inset
 body.invideo .fab .ico{width:22px;height:22px}
 .lb-bot button.ic{padding:10px 12px;display:grid;place-items:center}
 .lb-bot button.ic .ico{width:22px;height:22px}
+
+#swatches,#stSw{flex-wrap:wrap}
+.sw.flagbtn{display:grid;place-items:center;font-size:17px;background:var(--surface2) center/cover no-repeat}
+.flpanel{margin:8px 0 12px}
+.flpanel .search{margin:0 0 8px}
+.flres{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-height:230px;overflow:auto}
+.flres button{display:flex;align-items:center;gap:8px;text-align:left;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);color:var(--fg);font:inherit;font-size:14px;min-width:0}
+.flres button span{font-size:22px;line-height:1}
+.flres button b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.flres .none{grid-column:1/-1;color:var(--muted);padding:8px}
+.flagtxt{isolation:isolate}
+.flagbg{position:absolute;inset:0;z-index:-1;overflow:hidden;background:#1b2430;display:grid;place-items:center}
+.flagbg .fe{font-size:160px;line-height:1}
+.flagbg img{position:absolute;inset:0;width:100%;height:100%}
+.flagbg img.fb{object-fit:cover;filter:brightness(.8)}
+.flagbg img.ff{object-fit:contain}
+.flagtxt p{color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.9),0 0 18px rgba(0,0,0,.6);-webkit-text-stroke:.4px rgba(0,0,0,.5);position:relative}
+.media.text.flagtxt{min-height:250px}
 </style>
 </head>
 <body>
@@ -562,7 +580,54 @@ const I={
   bell:'<path d="M6 17v-6a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"/>'
 };
 const ico=n=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
-const BG=['linear-gradient(135deg,#2f5d8a,#4a86bd)','linear-gradient(135deg,#0f6b6b,#27968a)','linear-gradient(135deg,#3a4a73,#6a7fb8)','linear-gradient(135deg,#2a3b4c,#4f6f87)','linear-gradient(135deg,#2f5a48,#5c9473)','linear-gradient(135deg,#5a4a73,#8b72b3)'];
+const BG=['linear-gradient(135deg,#2f5d8a,#4a86bd)','linear-gradient(135deg,#0f6b6b,#27968a)','linear-gradient(135deg,#3a4a73,#6a7fb8)','linear-gradient(135deg,#2a3b4c,#4f6f87)','linear-gradient(135deg,#2f5a48,#5c9473)','linear-gradient(135deg,#5a4a73,#8b72b3)',
+'linear-gradient(135deg,#c2410c,#f59e0b)','linear-gradient(135deg,#9d174d,#f472b6)','linear-gradient(135deg,#7f1d1d,#ef4444)','linear-gradient(135deg,#14532d,#22c55e)','linear-gradient(135deg,#1e3a8a,#06b6d4)','linear-gradient(135deg,#4c1d95,#d946ef)','linear-gradient(135deg,#854d0e,#facc15)','linear-gradient(135deg,#0f172a,#334155)','linear-gradient(135deg,#be123c,#fb923c)','linear-gradient(135deg,#065f46,#38bdf8)'];
+const CTR='CD|RD Congo|rdc congo kinshasa republique democratique du congo\nCG|Congo-Brazzaville|congo brazzaville republique du congo\nAO|Angola|\nCM|Cameroun|\nCI|Côte d\'Ivoire|cote divoire ivoire\nSN|Sénégal|\nMA|Maroc|\nDZ|Algérie|\nTN|Tunisie|\nEG|Égypte|\nNG|Nigeria|\nGH|Ghana|\nKE|Kenya|\nRW|Rwanda|\nBI|Burundi|\nUG|Ouganda|uganda\nTZ|Tanzanie|\nZA|Afrique du Sud|\nFR|France|\nBE|Belgique|\nCH|Suisse|\nCA|Canada|\nUS|États-Unis|usa amerique etats unis\nGB|Royaume-Uni|angleterre uk grande bretagne\nDE|Allemagne|\nES|Espagne|\nPT|Portugal|\nIT|Italie|\nBR|Brésil|\nAR|Argentine|\nCN|Chine|\nJP|Japon|\nIN|Inde|\nRU|Russie|\nTR|Turquie|\nSA|Arabie saoudite|\nAE|Émirats arabes unis|dubai emirats\nHT|Haïti|\nAF|Afghanistan|\nAL|Albanie|\nAD|Andorre|\nAG|Antigua-et-Barbuda|\nAM|Arménie|\nAU|Australie|\nAT|Autriche|\nAZ|Azerbaïdjan|\nBS|Bahamas|\nBH|Bahreïn|\nBD|Bangladesh|\nBB|Barbade|\nBZ|Belize|\nBJ|Bénin|\nBT|Bhoutan|\nBY|Biélorussie|belarus\nMM|Birmanie|myanmar\nBO|Bolivie|\nBA|Bosnie-Herzégovine|\nBW|Botswana|\nBN|Brunei|\nBG|Bulgarie|\nBF|Burkina Faso|\nKH|Cambodge|\nCV|Cap-Vert|\nCL|Chili|\nCY|Chypre|\nCO|Colombie|\nKM|Comores|\nKP|Corée du Nord|\nKR|Corée du Sud|\nCR|Costa Rica|\nHR|Croatie|\nCU|Cuba|\nDK|Danemark|\nDJ|Djibouti|\nDM|Dominique|\nSV|Salvador|\nEC|Équateur|\nER|Érythrée|\nEE|Estonie|\nSZ|Eswatini|swaziland\nET|Éthiopie|\nFJ|Fidji|\nFI|Finlande|\nGA|Gabon|\nGM|Gambie|\nGE|Géorgie|\nGR|Grèce|\nGD|Grenade|\nGT|Guatemala|\nGN|Guinée|\nGW|Guinée-Bissau|\nGQ|Guinée équatoriale|\nGY|Guyana|\nHN|Honduras|\nHU|Hongrie|\nID|Indonésie|\nIQ|Irak|\nIR|Iran|\nIE|Irlande|\nIS|Islande|\nIL|Israël|\nJM|Jamaïque|\nJO|Jordanie|\nKZ|Kazakhstan|\nKG|Kirghizistan|\nKI|Kiribati|\nKW|Koweït|\nLA|Laos|\nLS|Lesotho|\nLV|Lettonie|\nLB|Liban|\nLR|Libéria|\nLY|Libye|\nLI|Liechtenstein|\nLT|Lituanie|\nLU|Luxembourg|\nMK|Macédoine du Nord|\nMG|Madagascar|\nMY|Malaisie|\nMW|Malawi|\nMV|Maldives|\nML|Mali|\nMT|Malte|\nMH|Îles Marshall|\nMU|Maurice|\nMR|Mauritanie|\nMX|Mexique|\nFM|Micronésie|\nMD|Moldavie|\nMC|Monaco|\nMN|Mongolie|\nME|Monténégro|\nMZ|Mozambique|\nNA|Namibie|\nNR|Nauru|\nNP|Népal|\nNI|Nicaragua|\nNE|Niger|\nNO|Norvège|\nNZ|Nouvelle-Zélande|\nOM|Oman|\nUZ|Ouzbékistan|\nPK|Pakistan|\nPW|Palaos|\nPS|Palestine|\nPA|Panama|\nPG|Papouasie-Nouvelle-Guinée|\nPY|Paraguay|\nNL|Pays-Bas|hollande\nPE|Pérou|\nPH|Philippines|\nPL|Pologne|\nQA|Qatar|\nCF|Centrafrique|republique centrafricaine rca\nDO|République dominicaine|\nCZ|Tchéquie|republique tcheque\nRO|Roumanie|\nKN|Saint-Kitts-et-Nevis|\nSM|Saint-Marin|\nVC|Saint-Vincent-et-les-Grenadines|\nLC|Sainte-Lucie|\nSB|Îles Salomon|\nWS|Samoa|\nST|Sao Tomé-et-Principe|\nRS|Serbie|\nSC|Seychelles|\nSL|Sierra Leone|\nSG|Singapour|\nSK|Slovaquie|\nSI|Slovénie|\nSO|Somalie|\nSD|Soudan|\nSS|Soudan du Sud|\nLK|Sri Lanka|\nSE|Suède|\nSR|Suriname|\nSY|Syrie|\nTJ|Tadjikistan|\nTD|Tchad|\nTH|Thaïlande|\nTL|Timor oriental|\nTG|Togo|\nTO|Tonga|\nTT|Trinité-et-Tobago|\nTM|Turkménistan|\nTV|Tuvalu|\nUA|Ukraine|\nUY|Uruguay|\nVU|Vanuatu|\nVA|Vatican|\nVE|Venezuela|\nVN|Vietnam|\nYE|Yémen|\nZM|Zambie|\nZW|Zimbabwe|\nXK|Kosovo|\nTW|Taïwan|\nHK|Hong Kong|\nPR|Porto Rico|\nEU|Union européenne|europe ue\nEH|Sahara occidental|\nGL|Groenland|\nNC|Nouvelle-Calédonie|\nPF|Polynésie française|tahiti\nGP|Guadeloupe|\nMQ|Martinique|\nGF|Guyane|\nRE|La Réunion|reunion\nYT|Mayotte|'.split('\n').map(l=>{const a=l.split('|');return{c:a[0].toLowerCase(),n:a[1],k:a[2]}});
+const FLAGBASE='https://cdn.jsdelivr.net/npm/flag-icons@7.2.3/flags/4x3/';
+const isFlag=b=>b>=100&&!!CTR[b-100];
+const flagEmoji=c=>String.fromCodePoint(...[...c.toUpperCase()].map(x=>0x1F1E6+x.charCodeAt(0)-65));
+const bgCss=b=>isFlag(b)?'#1b2430':BG[(b||0)%BG.length];
+function flagLayer(b){
+  const c=CTR[b-100];
+  return `<div class="flagbg"><span class="fe">${flagEmoji(c.c)}</span><img class="fb" alt="" src="${FLAGBASE+c.c}.svg" onerror="this.remove()"><img class="ff" alt="Drapeau : ${esc(c.n)}" src="${FLAGBASE+c.c}.svg" onerror="this.remove()"></div>`;
+}
+const flNorm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+const FLPOP=['cd','cg','ao','cm','ci','sn','ma','dz','ng','za','fr','be','br','us','gb','de','es','pt','it','cn','jp','ke','rw','bi','ug','tz','gh','eg','ca','ht'];
+function flagSearch(q){
+  const n=flNorm(q);
+  if(!n)return FLPOP.map(c=>CTR.findIndex(x=>x.c===c)).filter(i=>i>=0);
+  const toks=n.split(' ');
+  const hits=[];
+  CTR.forEach((x,i)=>{
+    const hay=flNorm(x.n+' '+x.k);
+    if(toks.every(t=>hay.includes(t)))hits.push([flNorm(x.n).startsWith(n)?0:1,i]);
+  });
+  return hits.sort((a,b)=>a[0]-b[0]||a[1]-b[1]).slice(0,40).map(h=>h[1]);
+}
+function mountFlags(row,setBg){
+  const btn=document.createElement('button');btn.type='button';btn.className='sw flagbtn';btn.textContent='🏳️';
+  btn.setAttribute('aria-label','Choisir un drapeau');btn.setAttribute('aria-pressed','false');row.appendChild(btn);
+  const panel=document.createElement('div');panel.className='flpanel';panel.hidden=true;
+  panel.innerHTML='<input class="search" type="search" placeholder="Écris un pays : Congo, Brésil, France…" autocomplete="off" aria-label="Chercher un pays"><div class="flres"></div>';
+  row.after(panel);
+  const inp=panel.querySelector('input'),res=panel.querySelector('.flres');
+  const draw=()=>{
+    const l=flagSearch(inp.value);
+    res.innerHTML=l.length?l.map(i=>`<button type="button" data-fi="${i}"><span>${flagEmoji(CTR[i].c)}</span><b>${esc(CTR[i].n)}</b></button>`).join(''):'<div class="none">Aucun pays trouvé</div>';
+  };
+  const reset=()=>{btn.textContent='🏳️';btn.style.backgroundImage='';btn.setAttribute('aria-pressed','false')};
+  btn.addEventListener('click',()=>{panel.hidden=!panel.hidden;if(!panel.hidden){draw();setTimeout(()=>inp.focus(),50)}});
+  inp.addEventListener('input',draw);
+  res.addEventListener('click',e=>{
+    const b=e.target.closest('[data-fi]');if(!b)return;
+    const i=+b.dataset.fi;setBg(100+i);
+    row.querySelectorAll('.sw').forEach(x=>x.setAttribute('aria-pressed','false'));
+    btn.textContent='';btn.style.backgroundImage=`url(${FLAGBASE+CTR[i].c}.svg)`;btn.setAttribute('aria-pressed','true');
+    panel.hidden=true;toast('Drapeau : '+CTR[i].n);
+  });
+  row.addEventListener('click',e=>{if(e.target.closest('[data-sw]'))reset()});
+}
+
 const PH=[['#4a86bd','#cfe6f7'],['#0f6b6b','#7fe0cf'],['#3a4a73','#a9b8ee'],['#2a3b4c','#8fb3cc'],['#2f5a48','#bfe3cf'],['#6b5a8a','#e0d4f2']];
 const REACTS=['💛','🔥','😂','😮','👏'];
 const LV=100,MAXBYTES=50*1024*1024;
@@ -804,7 +869,7 @@ function subscribe(){
 
 /* ---------- rendu ---------- */
 function mediaHtml(p){
-  if(p.t==='text')return `<div class="media text" style="background:${BG[(p.bg||0)%BG.length]}"><p>${tagify(p.text)}</p></div>`;
+  if(p.t==='text')return `<div class="media text${isFlag(p.bg)?' flagtxt':''}" style="background:${bgCss(p.bg)}">${isFlag(p.bg)?flagLayer(p.bg):''}<p>${tagify(p.text)}</p></div>`;
   if(!p.path)return '';
   const u=esc(postUrl(p.path));
   if(p.t==='photo'){
@@ -1296,6 +1361,7 @@ $('#swatches').addEventListener('click',e=>{
   const b=e.target.closest('[data-sw]');if(!b)return;bg=+b.dataset.sw;
   document.querySelectorAll('.sw').forEach(s=>s.setAttribute('aria-pressed',s===b));
 });
+mountFlags($('#swatches'),v=>{bg=v});
 $('#txt').addEventListener('input',e=>{$('#cnt').textContent=e.target.value.length+' / 280'});
 function clearChosen(){
   if(chosen&&chosen.urls)chosen.urls.forEach(u=>URL.revokeObjectURL(u));
@@ -2029,7 +2095,7 @@ function showStory(){
   $('#story').classList.toggle('own',s.uid===uid);
   $('#storyHead').innerHTML=av(s.uid,36)+`<div class="who"><b>${nameHtml(s.uid)}</b><span>${esc(rel(s.ts))}</span></div>`+(s.k!=='text'?`<button class="sx" data-sact="dl" aria-label="Télécharger">${ico('dl')}</button>`:'')+`<button class="sx" data-sact="share" aria-label="Partager">${ico('share')}</button>`+(s.uid===uid?`<button class="sx" data-sact="del" aria-label="Supprimer">${ico('trash')}</button>`:'')+`<button class="sx" data-sact="close" aria-label="Fermer">${ico('x')}</button>`;
   const m=$('#storyMedia'),cap=s.text&&s.k!=='text'?`<p class="scap">${esc(s.text)}</p>`:'';
-  if(s.k==='text')m.innerHTML=`<div class="stext" style="background:${BG[(s.bg||0)%BG.length]}"><p>${esc(s.text)}</p></div>`;
+  if(s.k==='text')m.innerHTML=`<div class="stext${isFlag(s.bg)?' flagtxt':''}" style="background:${bgCss(s.bg)}">${isFlag(s.bg)?flagLayer(s.bg):''}<p>${esc(s.text)}</p></div>`;
   else if(s.k==='photo')m.innerHTML=`<img src="${esc(postUrl(s.path))}" alt="Story">${cap}`;
   else{
     m.innerHTML=`<video src="${esc(postUrl(s.path))}" playsinline autoplay></video>${cap}`;
@@ -2100,6 +2166,7 @@ function storySheet(){
     const b=e.target.closest('[data-sw]');if(!b)return;sbg=+b.dataset.sw;
     document.querySelectorAll('#stSw .sw').forEach(s=>s.setAttribute('aria-pressed',s===b));
   });
+  mountFlags($('#stSw'),v=>{sbg=v});
   $('#stFile').addEventListener('change',e=>{
     const f=e.target.files[0];if(!f)return;
     const t=f.type||'',kind=t.startsWith('video/')?'video':t.startsWith('image/')?'photo':null;
