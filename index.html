@@ -433,6 +433,12 @@ body.invideo .fab .ico{width:22px;height:22px}
 .flagbg img.ff{object-fit:contain}
 .flagtxt p{color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.9),0 0 18px rgba(0,0,0,.6);-webkit-text-stroke:.4px rgba(0,0,0,.5);position:relative}
 .media.text.flagtxt{min-height:250px}
+
+.pw{position:relative;display:block;width:100%}
+.pw input{padding-right:48px}
+.pw .pwb{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;background:none;color:var(--muted);display:grid;place-items:center;border-radius:50%}
+.pw .pwb .ico{width:22px;height:22px}
+.tile .tav{position:absolute;left:8px;top:8px;border-radius:50%;box-shadow:0 0 0 2px rgba(255,255,255,.9),0 2px 8px rgba(0,0,0,.4);display:block;line-height:0}
 </style>
 </head>
 <body>
@@ -565,6 +571,8 @@ const I={
   user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
   heart:'<path d="M12 20s-7-4.6-9-9.2C1.7 7 4 4 7 4c2 0 3.4 1 5 3 1.6-2 3-3 5-3 3 0 5.3 3 4 6.8C19 15.4 12 20 12 20z"/>',
   chat:'<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z"/>',
+  eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff:'<path d="M3 3l18 18M10.6 6.2A9.8 9.8 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 4M6.5 7.6C3.9 9.3 2 12 2 12s4 7 10 7c1.7 0 3.2-.5 4.5-1.2"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   dl:'<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
   share:'<path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4M12 2v13"/>',
   playfill:'<path d="M8 5l12 7-12 7z" fill="currentColor" stroke="none"/>',
@@ -964,7 +972,7 @@ function renderAll(){
   const ve=$('#vEmpty');ve.hidden=vids.length>0;ve.textContent=emptyText();$('#vfeed').hidden=!vids.length;
   reconcile($('#vfeed'),vids,'v');
   const ge=$('#gEmpty');ge.hidden=phs.length>0;ge.textContent=emptyText();
-  setHtml($('#grid'),'grid',phs.map(p=>{const l=likeInfo(p.id);return `<button class="tile" data-act="photo" data-id="${esc(p.id)}" data-i="0" aria-label="Ouvrir la photo de ${esc(nm(p.uid))}"><img loading="lazy" src="${esc(postUrl(p.path))}" alt="Photo de ${esc(nm(p.uid))}"><span class="heart">${l.react||'♥'} ${fmt(l.n)}</span>${String(p.path).includes('|')?`<span class="heart" style="left:8px;right:auto">${String(p.path).split('|').length} photos</span>`:''}</button>`}).join(''));
+  setHtml($('#grid'),'grid',phs.map(p=>{const l=likeInfo(p.id);return `<button class="tile" data-act="photo" data-id="${esc(p.id)}" data-i="0" aria-label="Ouvrir la photo de ${esc(nm(p.uid))}"><img loading="lazy" src="${esc(postUrl(p.path))}" alt="Photo de ${esc(nm(p.uid))}"><span class="tav" data-act="profile" data-u="${esc(p.uid)}" role="link" aria-label="Voir le profil de ${esc(nm(p.uid))}">${av(p.uid,30)}</span><span class="heart">${l.react||'♥'} ${fmt(l.n)}</span>${String(p.path).includes('|')?`<span class="heart" style="left:8px;right:auto">${String(p.path).split('|').length} photos</span>`:''}</button>`}).join(''));
   const fol=[...D.follows].filter(k=>k.startsWith(uid+'>')).length,fans=[...D.follows].filter(k=>k.endsWith('>'+uid)).length;
   const lvl=Math.floor(S.xp/LV)+1;
   const myPh=mine.filter(p=>p.t==='photo'&&p.path),myVd=mine.filter(p=>p.t==='video'&&p.path);
@@ -990,6 +998,7 @@ $('#nav').innerHTML=TABS.map(t=>`<button class="nb" data-view="${t[0]}" aria-lab
 $('#fab').innerHTML=ico('plus');$('#attachBtn').innerHTML=ico('clip');$('#recBtn').innerHTML=ico('mic');$('#sendBtn').innerHTML=ico('send');$('#backBtn').innerHTML=ico('back');
 function go(v,o){
   const prev=view;view=v;
+  if(prev!==v&&typeof stopAllMedia==='function')stopAllMedia();
   if(v!=='chat'){chatWith=null;leaveTyping();editing=null;clearReply()}
   VIEWS.forEach(n=>{$('#v-'+n).hidden=n!==v});
   const tab=v==='chat'?'msgs':v==='admin'?'me':v==='user'?(profFrom==='msgs'?'msgs':'feed'):v;
@@ -1362,6 +1371,40 @@ $('#swatches').addEventListener('click',e=>{
   document.querySelectorAll('.sw').forEach(s=>s.setAttribute('aria-pressed',s===b));
 });
 mountFlags($('#swatches'),v=>{bg=v});
+[$('#aPass'),$('#rPass')].forEach(inp=>{
+  if(!inp)return;
+  const w=document.createElement('span');w.className='pw';inp.parentNode.insertBefore(w,inp);w.appendChild(inp);
+  const b=document.createElement('button');b.type='button';b.className='pwb';b.innerHTML=ico('eye');b.setAttribute('aria-label','Afficher le mot de passe');
+  b.addEventListener('click',()=>{
+    const show=inp.type==='password';
+    inp.type=show?'text':'password';
+    b.innerHTML=ico(show?'eyeoff':'eye');
+    b.setAttribute('aria-label',show?'Masquer le mot de passe':'Afficher le mot de passe');
+    inp.focus();
+  });
+  w.appendChild(b);
+});
+/* ---------- un seul média à la fois ---------- */
+document.addEventListener('play',e=>{
+  const t=e.target;if(!t||(t.tagName!=='VIDEO'&&t.tagName!=='AUDIO'))return;
+  document.querySelectorAll('video,audio').forEach(m=>{if(m!==t&&!m.paused&&!(m.closest('#story')&&t.closest('#story')))m.pause()});
+},true);
+let vscR=0;
+addEventListener('scroll',()=>{
+  if(vscR)return;
+  vscR=requestAnimationFrame(()=>{
+    vscR=0;
+    document.querySelectorAll('video').forEach(v=>{
+      if(v.paused||v.closest('#vfeed,#story,#sheet,#lb'))return;
+      const r=v.getBoundingClientRect();
+      const vis=Math.min(r.bottom,innerHeight)-Math.max(r.top,0);
+      if(vis<Math.min(r.height*.25,120))v.pause();
+    });
+  });
+},{passive:true});
+function stopAllMedia(){document.querySelectorAll('video,audio').forEach(m=>{if(!m.paused&&!m.closest('#story,#lb,#sheet'))m.pause()})}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')document.querySelectorAll('video,audio').forEach(m=>{if(!m.paused)m.pause()})});
+addEventListener('pagehide',()=>document.querySelectorAll('video,audio').forEach(m=>m.pause()));
 $('#txt').addEventListener('input',e=>{$('#cnt').textContent=e.target.value.length+' / 280'});
 function clearChosen(){
   if(chosen&&chosen.urls)chosen.urls.forEach(u=>URL.revokeObjectURL(u));
