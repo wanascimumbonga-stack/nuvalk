@@ -1411,25 +1411,27 @@ function clearChosen(){
   else if(chosen&&chosen.url)URL.revokeObjectURL(chosen.url);
   chosen=null;$('#prev').hidden=true;$('#pvid').hidden=true;$('#pgrid').hidden=true;$('#pgrid').innerHTML='';$('#file').value='';
 }
+const isImgF=f=>(f.type||'').startsWith('image/')||/\.(jpe?g|png|webp|gif|heic|heif|avif|bmp)$/i.test(f.name||'');
+const isVidF=f=>(f.type||'').startsWith('video/')||/\.(mp4|mov|webm|3gp|mkv|m4v)$/i.test(f.name||'');
 $('#file').addEventListener('change',e=>{
   let fl=[...e.target.files];if(!fl.length)return;
   if(fl.length>1){
-    if(fl[0].type.startsWith('video/')){toast('Une seule vidéo à la fois : j’ai gardé la première');fl=[fl[0]]}
+    if(isVidF(fl[0])){toast('Une seule vidéo à la fois : j’ai gardé la première');fl=[fl[0]]}
     else{
-      fl=fl.filter(x=>x.type.startsWith('image/'));
+      fl=fl.filter(isImgF);
       if(fl.length>10){toast('10 photos au maximum : j’ai gardé les 10 premières');fl=fl.slice(0,10)}
       if(fl.some(x=>x.size>MAXBYTES)){toast('Une photo est trop lourde (50 Mo maximum)');clearChosen();return}
       if(fl.length>1){
         clearChosen();
         const urls=fl.map(x=>URL.createObjectURL(x));
         chosen={file:fl[0],files:fl,kind:'photo',urls};
-        $('#pgrid').innerHTML=urls.map(u=>`<img src="${u}" alt="">`).join('');$('#pgrid').hidden=false;
+        $('#pgrid').innerHTML=`<p class="hint" style="width:100%;margin:0">${fl.length} photos prêtes</p>`+urls.map(u=>`<img src="${u}" alt="">`).join('');$('#pgrid').hidden=false;
         return;
       }
     }
   }
   const f=fl[0];if(!f)return;
-  const kind=f.type.startsWith('video/')?'video':f.type.startsWith('image/')?'photo':null;
+  const kind=isVidF(f)?'video':isImgF(f)?'photo':null;
   if(!kind){toast('Choisis une photo ou une vidéo');clearChosen();return}
   if(f.size>MAXBYTES){toast('Fichier trop lourd (50 Mo maximum)');clearChosen();return}
   if(kind==='video'&&f.size>25*1024*1024)toast('Vidéo lourde : l’envoi peut être long. Filme en qualité plus basse pour économiser de l’espace.');
@@ -1445,17 +1447,25 @@ $('#publish').addEventListener('click',()=>{
     btn.disabled=true;btn.textContent='Envoi en cours…';
     try{
       let path=null;
+      let note='';
       if(chosen&&chosen.files&&chosen.files.length>1){
-        const out=[];
-        for(let i=0;i<chosen.files.length;i++){
-          btn.textContent='Envoi '+(i+1)+'/'+chosen.files.length+'…';
-          const f=chosen.files[i];let body=f,ext=extOf(f),ct=f.type||'image/jpeg';
-          if(f.size>200000&&!/gif|svg/i.test(ct)){const sh=await shrink(f,1600,.82);if(sh&&sh!==f&&sh.size<f.size){body=sh;ext='jpg';ct='image/jpeg'}}
-          const pth=uid+'/'+Date.now()+'_'+rnd()+'.'+ext;
-          const up=await sb.storage.from('posts').upload(pth,body,{contentType:ct,upsert:false});
-          if(up.error)throw up.error;
-          out.push(pth);
+        const out=[],tot=chosen.files.length;
+        for(let i=0;i<tot;i++){
+          btn.textContent='Envoi '+(i+1)+'/'+tot+'…';
+          const f=chosen.files[i];
+          for(let tr=0;tr<2;tr++){
+            try{
+              let body=f,ext=extOf(f),ct=f.type||'image/jpeg';
+              if(f.size>200000&&!/gif|svg|heic|heif/i.test(ct+ext)){try{const sh=await shrink(f,1600,.82);if(sh&&sh!==f&&sh.size<f.size){body=sh;ext='jpg';ct='image/jpeg'}}catch(e2){}}
+              const pth=uid+'/'+Date.now()+'_'+rnd()+'.'+ext;
+              const up=await sb.storage.from('posts').upload(pth,body,{contentType:ct,upsert:false});
+              if(up.error)throw up.error;
+              out.push(pth);break;
+            }catch(err){console.error('upload',i,err)}
+          }
         }
+        if(!out.length)throw new Error('Aucune photo envoyée');
+        if(out.length<tot)note=' ('+out.length+'/'+tot+' photos envoyées)';
         path=out.join('|');
       }else if(chosen){
         let body=chosen.file,ext=extOf(chosen.file),ct=chosen.file.type||'application/octet-stream';
@@ -1469,7 +1479,7 @@ $('#publish').addEventListener('click',()=>{
       const r=await sb.from('posts').insert(row);
       if(r.error)throw r.error;
       $('#txt').value='';$('#cnt').textContent='0 / 280';clearChosen();
-      addXp(20);confetti(80);await loadPosts();go('feed');toast('Publié ! +20 XP');
+      addXp(20);confetti(80);await loadPosts();go('feed');toast('Publié ! +20 XP'+note);
     }finally{btn.textContent='Publier et gagner 20 XP';btn.disabled=false}
   });
 });
