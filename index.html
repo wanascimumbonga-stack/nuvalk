@@ -439,6 +439,8 @@ body.invideo .fab .ico{width:22px;height:22px}
 .pw .pwb{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;background:none;color:var(--muted);display:grid;place-items:center;border-radius:50%}
 .pw .pwb .ico{width:22px;height:22px}
 .tile .tav{position:absolute;left:8px;top:8px;border-radius:50%;box-shadow:0 0 0 2px rgba(255,255,255,.9),0 2px 8px rgba(0,0,0,.4);display:block;line-height:0}
+.pth{position:relative;display:inline-block;line-height:0}
+.pth button{position:absolute;top:-6px;right:-6px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.75);color:#fff;font-size:13px;line-height:1}
 </style>
 </head>
 <body>
@@ -1414,32 +1416,50 @@ function clearChosen(){
 }
 const isImgF=f=>(f.type||'').startsWith('image/')||/\.(jpe?g|png|webp|gif|heic|heif|avif|bmp)$/i.test(f.name||'');
 const isVidF=f=>(f.type||'').startsWith('video/')||/\.(mp4|mov|webm|3gp|mkv|m4v)$/i.test(f.name||'');
-$('#file').addEventListener('change',e=>{
-  let fl=[...e.target.files];if(!fl.length)return;
-  $('#selInfo').textContent='Le téléphone a envoyé '+fl.length+' fichier'+(fl.length>1?'s':'')+' : '+fl.map(x=>(x.type||'?').replace('image/','')+' '+Math.round(x.size/1024)+' Ko').join(' · ');
-  if(fl.length>1){
-    if(isVidF(fl[0])){toast('Une seule vidéo à la fois : j’ai gardé la première');fl=[fl[0]]}
-    else{
-      fl=fl.filter(isImgF);
-      if(fl.length>10){toast('10 photos au maximum : j’ai gardé les 10 premières');fl=fl.slice(0,10)}
-      if(fl.some(x=>x.size>MAXBYTES)){toast('Une photo est trop lourde (50 Mo maximum)');clearChosen();return}
-      if(fl.length>1){
-        clearChosen();
-        const urls=fl.map(x=>URL.createObjectURL(x));
-        chosen={file:fl[0],files:fl,kind:'photo',urls};
-        $('#pgrid').innerHTML=`<p class="hint" style="width:100%;margin:0">${fl.length} photos prêtes</p>`+urls.map(u=>`<img src="${u}" alt="">`).join('');$('#pgrid').hidden=false;
-        return;
-      }
-    }
+function setPhotos(list){
+  if(chosen&&chosen.urls)chosen.urls.forEach(u=>URL.revokeObjectURL(u));
+  else if(chosen&&chosen.url)URL.revokeObjectURL(chosen.url);
+  $('#pvid').hidden=true;$('#pvid').removeAttribute('src');
+  const urls=list.map(x=>URL.createObjectURL(x));
+  chosen={file:list[0],files:list,kind:'photo',urls,url:urls[0]};
+  if(list.length===1){
+    $('#prev').src=urls[0];$('#prev').hidden=false;
+    $('#pgrid').innerHTML='<p class="hint" style="width:100%;margin:0">1 photo prête. Tu peux en ajouter d’autres (10 maximum).</p><button type="button" class="btn ghost" data-rm="0">Retirer la photo</button>';
+  }else{
+    $('#prev').hidden=true;
+    $('#pgrid').innerHTML=`<p class="hint" style="width:100%;margin:0">${list.length} photos prêtes (10 maximum). Touche ✕ pour en retirer.</p>`+urls.map((u,i)=>`<span class="pth"><img src="${u}" alt=""><button type="button" data-rm="${i}" aria-label="Retirer cette photo">✕</button></span>`).join('');
   }
-  const f=fl[0];if(!f)return;
-  const kind=isVidF(f)?'video':isImgF(f)?'photo':null;
-  if(!kind){toast('Choisis une photo ou une vidéo');clearChosen();return}
-  if(f.size>MAXBYTES){toast('Fichier trop lourd (50 Mo maximum)');clearChosen();return}
-  if(kind==='video'&&f.size>25*1024*1024)toast('Vidéo lourde : l’envoi peut être long. Filme en qualité plus basse pour économiser de l’espace.');
-  clearChosen();
-  chosen={file:f,kind,url:URL.createObjectURL(f)};
-  if(kind==='photo'){$('#prev').src=chosen.url;$('#prev').hidden=false}else{$('#pvid').src=chosen.url;$('#pvid').hidden=false}
+  $('#pgrid').hidden=false;
+}
+$('#pgrid').addEventListener('click',e=>{
+  const b=e.target.closest('[data-rm]');if(!b||!chosen||!chosen.files)return;
+  const l=chosen.files.filter((_,i)=>i!==+b.dataset.rm);
+  if(!l.length){clearChosen();$('#selInfo').textContent='Aucun fichier choisi'}
+  else{setPhotos(l);$('#selInfo').textContent='Total : '+l.length+' photo'+(l.length>1?'s':'')}
+});
+$('#file').addEventListener('change',e=>{
+  const inc=[...e.target.files];e.target.value='';
+  if(!inc.length)return;
+  $('#selInfo').textContent='Reçu : '+inc.length+' fichier'+(inc.length>1?'s':'');
+  if(isVidF(inc[0])){
+    if(inc.length>1)toast('Une seule vidéo à la fois : j’ai gardé la première');
+    const f=inc[0];
+    if(f.size>MAXBYTES){toast('Fichier trop lourd (50 Mo maximum)');return}
+    if(f.size>25*1024*1024)toast('Vidéo lourde : l’envoi peut être long. Filme en qualité plus basse pour économiser de l’espace.');
+    clearChosen();
+    chosen={file:f,kind:'video',url:URL.createObjectURL(f)};
+    $('#pvid').src=chosen.url;$('#pvid').hidden=false;
+    return;
+  }
+  const imgs=inc.filter(isImgF);
+  if(!imgs.length){toast('Choisis une photo ou une vidéo');return}
+  const merged=(chosen&&chosen.kind==='photo'&&chosen.files)?chosen.files.slice():[];
+  imgs.forEach(f=>{if(!merged.some(x=>x.name===f.name&&x.size===f.size&&x.lastModified===f.lastModified))merged.push(f)});
+  let list=merged;
+  if(list.length>10){toast('10 photos au maximum');list=list.slice(0,10)}
+  if(list.some(x=>x.size>MAXBYTES)){toast('Une photo est trop lourde (50 Mo maximum)');return}
+  setPhotos(list);
+  $('#selInfo').textContent='Reçu : '+inc.length+' fichier'+(inc.length>1?'s':'')+' · total : '+list.length+' photo'+(list.length>1?'s':'');
 });
 $('#publish').addEventListener('click',()=>{
   const text=$('#txt').value.trim();
