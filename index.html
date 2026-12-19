@@ -501,6 +501,7 @@ body.invideo .fab .ico{width:22px;height:22px}
           <input id="file" type="file" accept="image/*,video/*" multiple hidden>
           <span class="count" id="cnt">0 / 280</span>
         </div>
+        <p class="hint" id="selInfo" style="margin:6px 0 0">Aucun fichier choisi</p>
         <img id="prev" class="preview" alt="Aperçu de la photo" hidden>
         <div class="pgrid" id="pgrid" hidden></div>
         <video id="pvid" class="preview" controls playsinline muted hidden></video>
@@ -1415,6 +1416,7 @@ const isImgF=f=>(f.type||'').startsWith('image/')||/\.(jpe?g|png|webp|gif|heic|h
 const isVidF=f=>(f.type||'').startsWith('video/')||/\.(mp4|mov|webm|3gp|mkv|m4v)$/i.test(f.name||'');
 $('#file').addEventListener('change',e=>{
   let fl=[...e.target.files];if(!fl.length)return;
+  $('#selInfo').textContent='Le téléphone a envoyé '+fl.length+' fichier'+(fl.length>1?'s':'')+' : '+fl.map(x=>(x.type||'?').replace('image/','')+' '+Math.round(x.size/1024)+' Ko').join(' · ');
   if(fl.length>1){
     if(isVidF(fl[0])){toast('Une seule vidéo à la fois : j’ai gardé la première');fl=[fl[0]]}
     else{
@@ -1479,7 +1481,7 @@ $('#publish').addEventListener('click',()=>{
       const r=await sb.from('posts').insert(row);
       if(r.error)throw r.error;
       $('#txt').value='';$('#cnt').textContent='0 / 280';clearChosen();
-      addXp(20);confetti(80);await loadPosts();go('feed');toast('Publié ! +20 XP'+note);
+      $('#selInfo').textContent='Aucun fichier choisi';addXp(20);confetti(80);await loadPosts();go('feed');toast('Publié ! +20 XP'+note);
     }finally{btn.textContent='Publier et gagner 20 XP';btn.disabled=false}
   });
 });
