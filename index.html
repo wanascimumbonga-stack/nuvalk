@@ -474,6 +474,16 @@ textarea.search{min-height:70px;resize:vertical}
 .sgrid .xd{position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:12px;line-height:1;padding:0}
 .sgrid img,.sgrid video{width:100%;height:100%;object-fit:cover;display:block}
 .sgrid .pl{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.6);color:#fff;border-radius:8px;padding:1px 6px;font-size:12px}
+.vmbox{display:flex;flex-direction:column;gap:8px}
+.vmbox label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:600}
+.vmbox select{max-width:55%}
+.vmth{display:flex;gap:8px;flex-wrap:wrap}
+.vmrow{display:flex;gap:6px;align-items:stretch;margin-top:6px}
+.vmrow .conv{flex:1;margin:0}
+.vmrow .ic2{flex:none;width:46px;border-radius:14px;border:1px solid var(--line);background:var(--surface2);color:var(--fg);font-size:16px}
+.vmbar{height:8px;border-radius:99px;background:var(--surface2);overflow:hidden;margin:8px 0}.vmbar i{display:block;height:100%;width:0;background:var(--accent)}
+.vmcv{width:100%;max-height:55vh;object-fit:contain;border-radius:14px;background:#000;display:block}
+.vmth .pth img{width:64px;height:64px;object-fit:cover;border-radius:10px}
 </style>
 </head>
 <body>
@@ -541,7 +551,7 @@ textarea.search{min-height:70px;resize:vertical}
           <input id="file" type="file" accept="image/*,video/*" multiple hidden>
           <span class="count" id="cnt">0 / 280</span>
         </div>
-        <div class="row" style="margin-top:8px"><button type="button" class="btn ghost" id="coBtn" data-act="copick">Publier avec quelqu’un</button></div>
+        <div class="row" style="margin-top:8px"><button type="button" class="btn ghost" id="coBtn" data-act="copick">Publier avec quelqu’un</button><button type="button" class="btn ghost" data-act="vmake">Créer une vidéo avec mes photos</button></div>
         <p class="hint" id="selInfo" style="margin:6px 0 0">Aucun fichier choisi</p>
         <img id="prev" class="preview" alt="Aperçu de la photo" hidden>
         <div class="pgrid" id="pgrid" hidden></div>
@@ -688,7 +698,7 @@ const AUDMIME={m4a:'audio/mp4','3gp':'audio/3gpp',amr:'audio/amr',aac:'audio/aac
 
 /* ---------- état ---------- */
 let uid=null,view='feed',chatWith=null,openSheetFor=null;
-const D={cl:{},notifs:[],notifOk:false,badges:{},avatars:{},stories:[],profiles:{},posts:[],likes:{},comments:{},follows:new Set(),msgs:[],chats:{},chatsOk:false,my:{is_private:false,who_msg:'all',hide_online:false,hide_seen:false},priv:new Set(),blocked:new Set(),fpend:new Set(),groups:{},gmem:{},gread:{},gmsgs:[],dm:[],albums:{},amem:{},aitems:{}};
+const D={cl:{},notifs:[],notifOk:false,badges:{},avatars:{},stories:[],profiles:{},posts:[],likes:{},comments:{},follows:new Set(),msgs:[],chats:{},chatsOk:false,my:{is_private:false,who_msg:'all',hide_online:false,hide_seen:false},priv:new Set(),blocked:new Set(),fpend:new Set(),groups:{},gmem:{},gread:{},gmsgs:[],dm:[],albums:{},amem:{},aitems:{},music:[]};
 const L={posts:false,err:''};
 const S={xp:0,coins:50,streak:0,last:'',loaded:false};
 let reads={};
@@ -1148,6 +1158,7 @@ function termsSheet(){
   <h3>Messages privés</h3><p>Seules les deux personnes de la conversation les voient. Ils ne sont pas affichés dans le tableau de bord du fondateur. Seule exception : si tu signales une personne depuis une discussion, les derniers messages qu’elle t’a envoyés sont joints au signalement.</p>
   <h3>Groupes</h3><p>Tu dois accepter une invitation avant d’entrer dans un groupe. Les membres d’un groupe voient les messages envoyés à partir de leur arrivée. Un groupe compte 100 personnes au maximum. Les administrateurs peuvent retirer des membres et supprimer des messages.</p>
   <h3>Publications à deux et albums partagés</h3><p>Une publication à deux apparaît sur le profil des deux personnes quand la seconde accepte. Un album partagé est visible par ses membres, qui ont tous accepté l’invitation. Chacun reste responsable de ce qu’il ajoute.</p>
+  <h3>Musiques</h3><p>Les musiques proposées par Nuvalk sont créées par Nuvalk, libres de droits ou utilisées avec l’autorisation de leurs auteurs.</p>
   <h3>Ce qui est interdit</h3><p>• Toute image ou vidéo sexuelle impliquant un mineur : tolérance zéro, compte supprimé immédiatement.<br>• La pornographie et la nudité.<br>• La violence, les menaces, le terrorisme et l’appel à la haine.<br>• Le harcèlement, l’intimidation et la diffusion d’informations privées sur quelqu’un.<br>• Les arnaques, la fraude et l’usurpation d’identité.<br>• La vente ou la promotion de produits illégaux (drogues, armes…).<br>• Les contenus que tu n’as pas le droit de partager (musiques, films ou photos piratés).<br>• Le spam et les faux comptes.</p>
   <h3>Signaler et bloquer</h3><p>Sur chaque publication, commentaire, profil et discussion, tu peux signaler un contenu ou bloquer une personne. Une personne bloquée ne peut plus te voir, te suivre ni t’écrire.</p>
   <h3>Sanctions</h3><p>Le fondateur peut supprimer un contenu, suspendre ou supprimer un compte qui ne respecte pas ces règles, sans préavis si c’est grave. Les contenus gravement illégaux peuvent être conservés et transmis aux autorités compétentes, comme la loi l’exige.</p>
@@ -1188,6 +1199,8 @@ function renderAdmin(){
   const st=[['Utilisateurs',s.users],['Nouveaux 24 h',s.new24],['Nouveaux 7 j',s.new7],['Actifs 24 h',s.active24],['Suspendus',s.banned],['Demandes en attente',s.pending],['Publications',s.posts],['Photos',s.photos],['Vidéos',s.videos],['J’aime',s.likes],['Commentaires',s.comments],['Abonnements',s.follows],['Stories',s.stories],['Messages (nombre)',s.messages]];
   $('#adBox').innerHTML=`<div class="astats">${st.map(x=>`<div class="stat"><b>${fmt(+x[1]||0)}</b><span>${x[0]}</span></div>`).join('')}</div>
   ${barsHtml(s.signups,'Inscriptions, 14 derniers jours')}${barsHtml(s.postsday,'Publications, 14 derniers jours')}
+  <div class="sect">Musiques (${D.music.length})</div>
+  <div id="adMusic">${musicAdminHtml()}</div>
   <div class="sect">Signalements (${(AD.r||[]).length})</div>
   <div id="adReports">${reportsHtml()}</div>
   <div class="sect">Utilisateurs (${AD.u.length})</div>
@@ -1402,6 +1415,19 @@ document.addEventListener('click',e=>{
   else if(a==='openstory')openStory(b.dataset.u);
   else if(a==='install')doInstall();
   else if(a==='hideinstall'){instDismissed=true;try{localStorage.setItem('nuvalk_inst','1')}catch(x){}renderInstall()}
+  else if(a==='vmake')vmSheet();
+  else if(a==='vmpick')vmPickPhotos();
+  else if(a==='vmrm'){VM.files.splice(+b.dataset.i,1);vmSheet(true)}
+  else if(a==='vmmusic'){VM.music=b.dataset.t||'';document.querySelectorAll('#vmMus [data-act="vmmusic"]').forEach(x=>x.classList.toggle('sel',x===b))}
+  else if(a==='vmprev')vmPreview(b.dataset.t);
+  else if(a==='vmgo')guarded('vmgo',vmRender);
+  else if(a==='vmcancel'){VM.stop=true}
+  else if(a==='vmuse')vmUse();
+  else if(a==='vmdl'){if(VM.url)dlMedia(VM.url,VM.name||'nuvalk-video.mp4')}
+  else if(a==='vmagain')vmSheet(true);
+  else if(a==='mupload')musicUpload();
+  else if(a==='mfeat')guarded('mf'+id,async()=>{const t=D.music.find(x=>x.id===id);if(!t)return;const r=await sb.from('music_tracks').update({featured:!t.top}).eq('id',id);if(r.error)throw r.error;await loadMusic();renderAdmin()});
+  else if(a==='mdel'){if(!confirm('Supprimer cette musique ?'))return;guarded('md'+id,async()=>{const t=D.music.find(x=>x.id===id);const r=await sb.from('music_tracks').delete().eq('id',id);if(r.error)throw r.error;if(t){try{sb.storage.from('posts').remove([t.path])}catch(e){}}await loadMusic();renderAdmin();toast('Musique supprimée')})}
   else if(a==='copick')coPickSheet();
   else if(a==='copartner'){COPART=b.dataset.u||'';coBtnSync();closeSheet()}
   else if(a==='coans'){const i=b.dataset.id,v=b.dataset.v==='1';guarded('co'+i,async()=>{const r=await sb.rpc('answer_collab',{pid:i,ok:v});if(r.error)throw r.error;await loadPosts();toast(v?'Publication ajoutée à ton profil':'Refusé')})}
@@ -2987,13 +3013,246 @@ function openAlbumItem(aid,iid){
   const a=D.albums[aid],canDel=x.uid===uid||(a&&a.owner===uid);
   swapSheet(`<div class="aview"><div class="row" style="justify-content:space-between"><button class="btn ghost" data-act="salbum" data-id="${esc(aid)}" style="padding:8px 14px">Retour</button><small style="color:var(--muted)">${esc(nm(x.uid))} · ${esc(rel(x.ts))}</small></div><video controls autoplay playsinline src="${esc(postUrl(x.path))}" style="width:100%;border-radius:14px;margin-top:10px;max-height:60vh;background:#000"></video>${canDel?`<button class="btn ghost" data-act="salitemdel" data-al="${esc(aid)}" data-id="${esc(iid)}" style="width:100%;margin-top:10px">Supprimer</button>`:''}</div>`);
 }
+/* ---------- vidéo à partir de photos ---------- */
+var VM={files:[],per:3,fmt:'v',style:'zoom',music:'synth:joie',caption:'',stop:false,url:'',name:'',blob:null,prev:null};
+const SYNTHS=[{id:'joie',name:'Nuvalk Joie',desc:'Joyeux et entraînant',bpm:112},{id:'calme',name:'Nuvalk Calme',desc:'Doux et posé',bpm:72},{id:'energie',name:'Nuvalk Énergie',desc:'Rapide et puissant',bpm:128},{id:'mystere',name:'Nuvalk Mystère',desc:'Sombre et intriguant',bpm:90}];
+async function loadMusic(){
+  try{
+    const r=await sb.from('music_tracks').select('id,title,artist,media_path,featured,created_at').order('created_at',{ascending:false}).limit(300);
+    if(r.error)return;
+    D.music=r.data.map(x=>({id:x.id,title:x.title,artist:x.artist||'',path:x.media_path,top:!!x.featured})).sort((a,b)=>(b.top-a.top));
+    schedule();
+  }catch(e){}
+}
+function synthMusic(ctx,dest,id,dur){
+  const S=SYNTHS.find(x=>x.id===id)||SYNTHS[0],t0=ctx.currentTime+0.05,beat=60/S.bpm,bar=beat*4;
+  const master=ctx.createGain();master.connect(dest);
+  master.gain.setValueAtTime(0.0001,t0);master.gain.linearRampToValueAtTime(0.85,t0+1);
+  master.gain.setValueAtTime(0.85,Math.max(t0+1.1,t0+dur-1.8));master.gain.linearRampToValueAtTime(0.0001,t0+dur);
+  const dly=ctx.createDelay(1);dly.delayTime.value=beat*0.75;
+  const fb=ctx.createGain();fb.gain.value=0.3;dly.connect(fb);fb.connect(dly);
+  const wet=ctx.createGain();wet.gain.value=0.22;dly.connect(wet);wet.connect(master);
+  const mt=n=>440*Math.pow(2,(n-69)/12);
+  const note=(n,t,d,type,vol,send)=>{
+    const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=mt(n);
+    g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(vol,t+0.03);g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+    o.connect(g);g.connect(master);if(send)g.connect(dly);o.start(t);o.stop(t+d+0.05);
+  };
+  const nb=ctx.createBuffer(1,ctx.sampleRate*0.2,ctx.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
+  const kick=t=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(42,t+0.12);g.gain.setValueAtTime(0.9,t);g.gain.exponentialRampToValueAtTime(0.0001,t+0.22);o.connect(g);g.connect(master);o.start(t);o.stop(t+0.25)};
+  const hat=(t,v)=>{const s=ctx.createBufferSource();s.buffer=nb;const f=ctx.createBiquadFilter();f.type='highpass';f.frequency.value=7000;const g=ctx.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.0001,t+0.05);s.connect(f);f.connect(g);g.connect(master);s.start(t);s.stop(t+0.08)};
+  const P={
+    joie:{ch:[[60,64,67],[55,59,62],[57,60,64],[53,57,60]],bass:[36,31,33,29],pad:'triangle',arp:'triangle',drums:1,arpStep:.5},
+    calme:{ch:[[57,60,64],[53,57,60],[60,64,67],[55,59,62]],bass:[33,29,36,31],pad:'sine',arp:'sine',drums:0,arpStep:1},
+    energie:{ch:[[57,60,64],[53,57,60],[48,52,55],[55,59,62]],bass:[33,29,36,31],pad:'sawtooth',arp:'square',drums:2,arpStep:.25},
+    mystere:{ch:[[57,60,64],[56,59,62],[52,55,59],[57,60,64]],bass:[33,32,28,33],pad:'triangle',arp:'sine',drums:0,arpStep:.5}
+  }[S.id];
+  const nBars=Math.ceil(dur/bar)+1;
+  for(let b=0;b<nBars;b++){
+    const t=t0+b*bar,ch=P.ch[b%4],root=P.bass[b%4];
+    ch.forEach(n=>note(n,t,bar*0.98,P.pad,P.pad==='sawtooth'?0.035:0.07,true));
+    for(let k=0;k<4;k++)note(root,t+k*beat,beat*(P.drums?0.7:0.95),'sine',0.22,false);
+    const steps=Math.round(4/P.arpStep);
+    for(let k=0;k<steps;k++){const n=ch[k%3]+(k%6>=3?12:0)+12;note(n,t+k*P.arpStep*beat,P.arpStep*beat*1.6,P.arp,0.05,true)}
+    if(P.drums){
+      for(let k=0;k<4;k++){kick(t+k*beat);hat(t+k*beat+beat/2,0.18)}
+      if(P.drums>1)for(let k=0;k<8;k++)hat(t+k*beat/2+beat/4,0.08);
+    }
+  }
+}
+function vmMusicHtml(){
+  const sel=t=>VM.music===t?' sel':'';
+  const row=(t,name,desc)=>`<div class="vmrow"><button type="button" class="conv${sel(t)}" data-act="vmmusic" data-t="${esc(t)}" style="margin:0"><div class="who"><b>${esc(name)}</b>${desc?`<span>${esc(desc)}</span>`:''}</div></button>${t?`<button type="button" class="ic2" data-act="vmprev" data-t="${esc(t)}" aria-label="Écouter">▶</button>`:''}</div>`;
+  return row('','Sans musique','')+'<div class="sect">Musiques Nuvalk</div>'+SYNTHS.map(x=>row('synth:'+x.id,x.name,x.desc)).join('')
+    +(D.music.length?'<div class="sect">Bibliothèque</div>'+D.music.map(x=>row('file:'+x.path,(x.top?'★ ':'')+x.title,(x.top?'À la une · ':'')+(x.artist||''))).join(''):'');
+}
+function vmSheet(keep){
+  if(!keep){VM.files=[];VM.stop=false}
+  vmStopPrev();
+  const th=VM.files.map((f,i)=>`<span class="pth"><img alt="" src="${esc(URL.createObjectURL(f))}"><button type="button" data-act="vmrm" data-i="${i}" aria-label="Retirer">✕</button></span>`).join('');
+  swapSheet(`<h2>Vidéo avec mes photos</h2><div class="vmbox">
+  <button type="button" class="btn ghost" data-act="vmpick">${VM.files.length?'Ajouter des photos':'Choisir des photos'}</button>
+  <div class="vmth">${th}</div>
+  <p class="hint" style="margin:0">${VM.files.length} photo${VM.files.length>1?'s':''} · 2 à 10 photos</p>
+  <label>Durée par photo<select data-vm="per" aria-label="Durée par photo">${[2,3,4,5].map(n=>`<option value="${n}"${VM.per===n?' selected':''}>${n} secondes</option>`).join('')}</select></label>
+  <label>Format<select data-vm="fmt" aria-label="Format"><option value="v"${VM.fmt==='v'?' selected':''}>Vertical (comme TikTok)</option><option value="s"${VM.fmt==='s'?' selected':''}>Carré</option></select></label>
+  <label>Effet<select data-vm="style" aria-label="Effet"><option value="zoom"${VM.style==='zoom'?' selected':''}>Zoom doux</option><option value="fade"${VM.style==='fade'?' selected':''}>Fondu simple</option></select></label>
+  <input class="search" data-vm="caption" maxlength="60" placeholder="Texte sur la vidéo (facultatif)" aria-label="Texte sur la vidéo" value="${esc(VM.caption)}">
+  <div class="sect" style="margin-top:6px">Musique</div><div id="vmMus">${vmMusicHtml()}</div>
+  <button type="button" class="btn" data-act="vmgo" style="width:100%;margin-top:8px">Créer la vidéo</button>
+  <p class="hint" style="margin:0">La vidéo se crée en direct : garde l’écran allumé et reste sur cette page jusqu’à la fin.</p></div>`);
+}
+document.addEventListener('change',e=>{
+  const f=e.target.closest('[data-vm]');if(!f)return;
+  const k=f.dataset.vm;VM[k]=(k==='per')?+f.value:f.value;
+});
+document.addEventListener('input',e=>{const f=e.target.closest('[data-vm="caption"]');if(f)VM.caption=f.value});
+function vmPickPhotos(){
+  const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.multiple=true;inp.style.display='none';
+  inp.addEventListener('change',()=>{
+    const inc=[...inp.files].filter(isImgF);inp.remove();if(!inc.length)return;
+    inc.forEach(f=>{if(!VM.files.some(x=>x.name===f.name&&x.size===f.size&&x.lastModified===f.lastModified))VM.files.push(f)});
+    if(VM.files.length>10){VM.files=VM.files.slice(0,10);toast('10 photos au maximum')}
+    vmSheet(true);
+  });
+  document.body.appendChild(inp);inp.click();
+}
+function vmStopPrev(){
+  if(VM.prev){try{VM.prev.stop()}catch(e){}VM.prev=null}
+}
+async function vmPreview(t){
+  vmStopPrev();
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC||!t)return;
+  const ac=new AC();try{await ac.resume()}catch(e){}
+  let src=null;
+  if(t.startsWith('synth:')){synthMusic(ac,ac.destination,t.slice(6),9)}
+  else{
+    try{
+      const buf=await ac.decodeAudioData(await (await fetch(postUrl(t.slice(5)))).arrayBuffer());
+      src=ac.createBufferSource();src.buffer=buf;src.connect(ac.destination);src.start();
+    }catch(e){toast('Impossible de lire cette musique');try{ac.close()}catch(x){}return}
+  }
+  const tm=setTimeout(()=>{try{ac.close()}catch(e){}},t.startsWith('synth:')?9500:12000);
+  VM.prev={stop(){clearTimeout(tm);try{if(src)src.stop()}catch(e){}try{ac.close()}catch(e){}}};
+}
+function vmPickMime(){
+  if(!window.MediaRecorder)return '';
+  return ['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(t=>{try{return MediaRecorder.isTypeSupported(t)}catch(e){return false}})||'';
+}
+async function vmRender(){
+  if(VM.files.length<2){toast('Choisis au moins 2 photos');return}
+  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){toast('Ton navigateur ne sait pas créer de vidéo. Utilise Chrome.');return}
+  vmStopPrev();
+  const W=720,H=VM.fmt==='s'?720:1280,n=VM.files.length,per=VM.per,total=n*per,fade=Math.min(.7,per/3);
+  VM.stop=false;
+  swapSheet(`<h2>Création en cours…</h2><canvas id="vmCv" class="vmcv" width="${W}" height="${H}"></canvas><div class="vmbar"><i id="vmPg"></i></div><p class="hint" id="vmTxt" style="margin:0">Préparation des photos…</p><button type="button" class="btn ghost" data-act="vmcancel" style="width:100%;margin-top:8px">Annuler</button>`);
+  const cv=$('#vmCv'),g=cv.getContext('2d');
+  const bm=[],bgs=[];
+  for(const f of VM.files){
+    try{
+      const b=await createImageBitmap(await shrink(f,1280,.9));bm.push(b);
+      const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+      const t=document.createElement('canvas');t.width=24;t.height=Math.max(8,Math.round(24*H/W));
+      const sc=Math.max(t.width/b.width,t.height/b.height);
+      t.getContext('2d').drawImage(b,(t.width-b.width*sc)/2,(t.height-b.height*sc)/2,b.width*sc,b.height*sc);
+      x.imageSmoothingQuality='high';x.drawImage(t,0,0,W,H);x.fillStyle='rgba(0,0,0,.45)';x.fillRect(0,0,W,H);bgs.push(c);
+    }catch(e){}
+  }
+  if(bm.length<2){toast('Impossible de lire ces photos');vmSheet(true);return}
+  const N=bm.length,T=N*per;
+  const drawImg=(i,alpha,prog)=>{
+    const b=bm[i];g.globalAlpha=alpha;g.drawImage(bgs[i],0,0);
+    const z=VM.style==='zoom'?1+0.08*prog:1,sf=Math.min(W/b.width,H/b.height)*z,w=b.width*sf,h=b.height*sf;
+    g.drawImage(b,(W-w)/2,(H-h)/2,w,h);g.globalAlpha=1;
+  };
+  const cap=(VM.caption||'').trim();
+  const wrap=txt=>{g.font='700 '+Math.round(W*.065)+'px system-ui,sans-serif';const words=txt.split(' ');const lines=[];let l='';words.forEach(w=>{const t=l?l+' '+w:w;if(g.measureText(t).width>W*.86&&l){lines.push(l);l=w}else l=t});if(l)lines.push(l);return lines.slice(0,3)};
+  const capLines=cap?wrap(cap):[];
+  const frame=t=>{
+    g.fillStyle='#000';g.fillRect(0,0,W,H);
+    const i=Math.min(N-1,Math.floor(t/per)),loc=t-i*per;
+    drawImg(i,1,loc/per);
+    if(i<N-1&&loc>per-fade)drawImg(i+1,(loc-(per-fade))/fade,0);
+    if(t<0.5){g.fillStyle='rgba(0,0,0,'+(1-t/0.5)+')';g.fillRect(0,0,W,H)}
+    if(capLines.length){
+      const a=Math.min(1,t/0.6);g.globalAlpha=a;g.textAlign='center';g.fillStyle='#fff';g.shadowColor='rgba(0,0,0,.8)';g.shadowBlur=12;
+      g.font='700 '+Math.round(W*.065)+'px system-ui,sans-serif';
+      const lh=Math.round(W*.08),y0=H-Math.round(H*.1)-(capLines.length-1)*lh;
+      capLines.forEach((l,k)=>g.fillText(l,W/2,y0+k*lh));
+      g.shadowBlur=0;g.globalAlpha=1;g.textAlign='start';
+    }
+    g.globalAlpha=.75;g.fillStyle='#fff';g.shadowColor='rgba(0,0,0,.7)';g.shadowBlur=8;g.font='700 '+Math.round(W*.04)+'px system-ui,sans-serif';g.textAlign='right';g.fillText('nuvalk',W-22,Math.round(W*.07));g.textAlign='start';g.shadowBlur=0;g.globalAlpha=1;
+  };
+  frame(0);
+  const AC=window.AudioContext||window.webkitAudioContext;let ac=null,dest=null;
+  const stream=cv.captureStream(30);
+  if(VM.music&&AC){
+    ac=new AC();try{await ac.resume()}catch(e){}
+    dest=ac.createMediaStreamDestination();
+  }
+  let musicBuf=null;
+  if(ac&&VM.music.startsWith('file:')){
+    try{musicBuf=await ac.decodeAudioData(await (await fetch(postUrl(VM.music.slice(5)))).arrayBuffer())}catch(e){toast('Cette musique ne peut pas être lue : vidéo sans musique');}
+  }
+  if(dest&&(VM.music.startsWith('synth:')||musicBuf))dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
+  const mime=vmPickMime();
+  let rec;try{rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:2500000}:{})}catch(e){rec=new MediaRecorder(stream)}
+  const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  let wl=null;try{if(navigator.wakeLock)wl=await navigator.wakeLock.request('screen')}catch(e){}
+  const done=new Promise(res=>{rec.onstop=res});
+  rec.start(500);
+  const st=performance.now();
+  if(ac){
+    if(VM.music.startsWith('synth:'))synthMusic(ac,dest,VM.music.slice(6),T+0.2);
+    else if(musicBuf){
+      const src=ac.createBufferSource();src.buffer=musicBuf;src.loop=true;const gn=ac.createGain();
+      const t0=ac.currentTime+0.05;gn.gain.setValueAtTime(0.0001,t0);gn.gain.linearRampToValueAtTime(0.9,t0+1);gn.gain.setValueAtTime(0.9,t0+Math.max(1.1,T-1.8));gn.gain.linearRampToValueAtTime(0.0001,t0+T);
+      src.connect(gn);gn.connect(dest);src.start(t0);
+    }
+  }
+  let aborted=false;
+  await new Promise(res=>{
+    const iv=setInterval(()=>{
+      const el=(performance.now()-st)/1000;
+      if(VM.stop||!$('#vmCv')||!$('#sheet').classList.contains('open')){aborted=true;clearInterval(iv);res();return}
+      frame(Math.min(el,T-0.001));
+      const pg=$('#vmPg'),tx=$('#vmTxt');if(pg)pg.style.width=Math.min(100,el/T*100)+'%';if(tx)tx.textContent='Création de la vidéo : '+Math.min(T,Math.ceil(el))+' / '+T+' s';
+      if(el>=T+0.25){clearInterval(iv);res()}
+    },33);
+  });
+  try{if(rec.state!=='inactive')rec.stop()}catch(e){}
+  await done;
+  try{stream.getTracks().forEach(t=>t.stop())}catch(e){}
+  if(ac){try{ac.close()}catch(e){}}
+  if(wl){try{wl.release()}catch(e){}}
+  if(aborted){if($('#sheet').classList.contains('open'))vmSheet(true);return}
+  const type=(rec.mimeType||mime||'video/webm').split(';')[0];
+  const blob=new Blob(chunks,{type});
+  if(blob.size<2000){toast('La création a échoué, réessaie');vmSheet(true);return}
+  if(VM.url)URL.revokeObjectURL(VM.url);
+  VM.blob=blob;VM.url=URL.createObjectURL(blob);VM.name='nuvalk-video-'+Date.now().toString(36)+'.'+(type.includes('mp4')?'mp4':'webm');
+  swapSheet(`<h2>Ta vidéo est prête</h2><video controls playsinline src="${esc(VM.url)}" class="vmcv"></video><p class="hint" style="margin:6px 0">${(blob.size/1048576).toFixed(1)} Mo</p><div class="act-sheet"><button type="button" data-act="vmuse">Utiliser pour ma publication</button><button type="button" data-act="vmdl">Télécharger</button><button type="button" data-act="vmagain">Modifier et refaire</button></div>`);
+}
+function vmUse(){
+  if(!VM.blob)return;
+  const f=new File([VM.blob],VM.name,{type:VM.blob.type});
+  if(f.size>MAXBYTES){toast('Vidéo trop lourde (50 Mo maximum)');return}
+  clearChosen();
+  chosen={file:f,kind:'video',url:URL.createObjectURL(f)};
+  $('#pvid').src=chosen.url;$('#pvid').hidden=false;
+  $('#selInfo').textContent='Vidéo créée avec tes photos : prête à publier';
+  closeSheet();if(view!=='create')go('create');
+  toast('Ajoute un texte si tu veux, puis publie');
+}
+function musicAdminHtml(){
+  const l=D.music.map(t=>`<div class="arow"><div class="who"><b>${t.top?'★ ':''}${esc(t.title)}</b><span>${esc(t.artist||'Sans artiste')}</span></div><button class="btn ghost" data-act="mfeat" data-id="${esc(t.id)}">${t.top?'Retirer de la une':'À la une'}</button><button class="btn ghost" data-act="mdel" data-id="${esc(t.id)}">Supprimer</button></div>`).join('');
+  return `<p class="hint" style="margin:0 0 6px">Les musiques « À la une » passent en premier. N’ajoute que des musiques libres de droits ou dont tu as l’autorisation.</p><input class="search" id="mTitle" maxlength="60" placeholder="Titre de la musique" aria-label="Titre"><input class="search" id="mArtist" maxlength="60" placeholder="Artiste (facultatif)" aria-label="Artiste" style="margin-top:6px"><button class="btn" data-act="mupload" style="width:100%;margin-top:6px">Ajouter une musique (fichier audio)</button>`+(l||'<div class="empty" style="margin-top:8px">Aucune musique ajoutée. Les 4 musiques Nuvalk sont toujours disponibles.</div>');
+}
+function musicUpload(){
+  const title=($('#mTitle').value||'').trim(),artist=($('#mArtist').value||'').trim();
+  if(!title){toast('Écris le titre de la musique');return}
+  const inp=document.createElement('input');inp.type='file';inp.accept='audio/*,.mp3,.m4a,.aac,.wav,.ogg';inp.style.display='none';
+  inp.addEventListener('change',()=>{const f=inp.files[0];inp.remove();if(!f)return;
+    if(f.size>20*1024*1024){toast('Fichier trop lourd (20 Mo maximum)');return}
+    guarded('mup',async()=>{
+      toast('Envoi de la musique…');
+      const ext=extOf(f),path=uid+'/music_'+Date.now()+'_'+rnd()+'.'+ext;
+      const up=await sb.storage.from('posts').upload(path,f,{contentType:f.type||AUDMIME[ext]||'audio/mpeg',upsert:false});
+      if(up.error)throw up.error;
+      const r=await sb.from('music_tracks').insert({title,artist:artist||null,media_path:path});
+      if(r.error)throw r.error;
+      await loadMusic();renderAdmin();toast('Musique ajoutée');
+    });
+  });
+  document.body.appendChild(inp);inp.click();
+}
 async function start(user){
   if(started)return;started=true;
   uid=user.id;
   $('#auth').hidden=true;$('#app').hidden=false;
   go('feed');renderAll();
   await loadPrivacy();
-  await Promise.all([loadProfiles(),loadPosts(),loadLikes(),loadComments(),loadFollows(),loadMsgs(),loadChats(),loadProgress(),loadStories(),loadNotifs(),loadGroups(),loadAlbums()]);
+  await Promise.all([loadProfiles(),loadPosts(),loadLikes(),loadComments(),loadFollows(),loadMsgs(),loadChats(),loadProgress(),loadStories(),loadNotifs(),loadGroups(),loadAlbums(),loadMusic()]);
   await loadGroupMsgs();
   subscribe();subscribeGroups();subscribeAlbums();startPresence();schedule();loadVStats();
   if('Notification' in window&&Notification.permission==='granted')enablePush(false);
