@@ -465,6 +465,15 @@ textarea.search{min-height:70px;resize:vertical}
 .gsn{font-size:12px;font-weight:700;color:var(--muted);margin:0 0 0 8px}
 .conv.sel{outline:2px solid var(--accent);outline-offset:-2px}
 .gpl{max-height:42vh;overflow:auto;margin-top:6px}
+.cbn{margin:8px 0}.cbn p{margin:4px 0;color:var(--muted);font-size:13px;overflow-wrap:anywhere}.cbn .row{gap:8px;margin-top:8px}
+.salb-t{display:flex;align-items:center;justify-content:space-between;margin:12px 0 4px}
+.salb-t h3{margin:0;font-size:15px}
+.thumb{width:44px;height:44px;border-radius:12px;object-fit:cover;flex:none;background:var(--surface2);display:grid;place-items:center;font-weight:700}
+.sgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:10px}
+.sgrid .sc{position:relative}.sgrid .sc>button:first-child{position:relative;width:100%;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--surface2);padding:0;border:0}
+.sgrid .xd{position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:12px;line-height:1;padding:0}
+.sgrid img,.sgrid video{width:100%;height:100%;object-fit:cover;display:block}
+.sgrid .pl{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.6);color:#fff;border-radius:8px;padding:1px 6px;font-size:12px}
 </style>
 </head>
 <body>
@@ -511,7 +520,7 @@ textarea.search{min-height:70px;resize:vertical}
     <div class="xpmeta"><span id="lvlTxt">Niveau 1</span><span id="xpTxt">0 / 100 XP</span></div>
   </header>
   <main>
-    <section class="view" id="v-feed"><div class="ibar" id="installBar" hidden><span>Installe Nuvalk sur ton téléphone</span><button class="btn" data-act="install">Installer</button><button class="ci" data-act="hideinstall" aria-label="Fermer" id="hideInst"></button></div><div class="stories" id="stories"></div><div class="stack" id="feed"></div><div class="empty" id="feedEmpty">Chargement…</div></section>
+    <section class="view" id="v-feed"><div class="ibar" id="installBar" hidden><span>Installe Nuvalk sur ton téléphone</span><button class="btn" data-act="install">Installer</button><button class="ci" data-act="hideinstall" aria-label="Fermer" id="hideInst"></button></div><div id="collabBar"></div><div class="stories" id="stories"></div><div class="stack" id="feed"></div><div class="empty" id="feedEmpty">Chargement…</div></section>
     <section class="view" id="v-video" hidden><div class="vfeed" id="vfeed"></div><div class="empty" id="vEmpty" hidden></div></section>
     <section class="view" id="v-photo" hidden><div class="grid" id="grid"></div><div class="empty" id="gEmpty" hidden></div></section>
     <section class="view" id="v-msgs" hidden>
@@ -532,6 +541,7 @@ textarea.search{min-height:70px;resize:vertical}
           <input id="file" type="file" accept="image/*,video/*" multiple hidden>
           <span class="count" id="cnt">0 / 280</span>
         </div>
+        <div class="row" style="margin-top:8px"><button type="button" class="btn ghost" id="coBtn" data-act="copick">Publier avec quelqu’un</button></div>
         <p class="hint" id="selInfo" style="margin:6px 0 0">Aucun fichier choisi</p>
         <img id="prev" class="preview" alt="Aperçu de la photo" hidden>
         <div class="pgrid" id="pgrid" hidden></div>
@@ -554,6 +564,7 @@ textarea.search{min-height:70px;resize:vertical}
     </section>
     <section class="view" id="v-me" hidden>
       <div id="meTop"></div>
+      <div id="sAlb"></div>
       <div class="card" id="installCard" hidden style="margin:10px 0"><h2>Installer Nuvalk</h2><p id="installTxt" style="margin:0;color:var(--muted)"></p><button class="btn" id="installBtn" data-act="install" hidden>Installer l'application</button></div>
       <div class="row" style="justify-content:center;margin:10px 0"><button class="btn ghost" data-act="logout">Se déconnecter</button></div>
       <div class="row" style="justify-content:center;margin:6px 0"><button class="btn ghost" data-act="privsheet">Confidentialité et sécurité</button></div>
@@ -677,10 +688,13 @@ const AUDMIME={m4a:'audio/mp4','3gp':'audio/3gpp',amr:'audio/amr',aac:'audio/aac
 
 /* ---------- état ---------- */
 let uid=null,view='feed',chatWith=null,openSheetFor=null;
-const D={cl:{},notifs:[],notifOk:false,badges:{},avatars:{},stories:[],profiles:{},posts:[],likes:{},comments:{},follows:new Set(),msgs:[],chats:{},chatsOk:false,my:{is_private:false,who_msg:'all',hide_online:false,hide_seen:false},priv:new Set(),blocked:new Set(),fpend:new Set(),groups:{},gmem:{},gread:{},gmsgs:[],dm:[]};
+const D={cl:{},notifs:[],notifOk:false,badges:{},avatars:{},stories:[],profiles:{},posts:[],likes:{},comments:{},follows:new Set(),msgs:[],chats:{},chatsOk:false,my:{is_private:false,who_msg:'all',hide_online:false,hide_seen:false},priv:new Set(),blocked:new Set(),fpend:new Set(),groups:{},gmem:{},gread:{},gmsgs:[],dm:[],albums:{},amem:{},aitems:{}};
 const L={posts:false,err:''};
 const S={xp:0,coins:50,streak:0,last:'',loaded:false};
 let reads={};
+let PCX=',coauthor,co_status',COPART='';
+const ownP=(p,u)=>p.uid===u||(p.co===u&&p.cs==='accepted');
+const visP=p=>!p.co||p.cs==='accepted'||p.uid===uid;
 const isG=o=>typeof o==='string'&&o.startsWith('g:');
 const gidOf=o=>String(o).slice(2);
 try{reads=JSON.parse(localStorage.getItem('nuvalk_reads')||'{}')||{}}catch(e){reads={}}
@@ -799,10 +813,11 @@ function needProfiles(){
   if(miss.length)pfWant();
 }
 async function loadPosts(){
-  const r=await sb.from('posts').select('id,user_id,kind,body,bg,media_path,created_at').order('created_at',{ascending:false}).limit(100);
+  let r=await sb.from('posts').select('id,user_id,kind,body,bg,media_path,created_at'+PCX).order('created_at',{ascending:false}).limit(100);
+  if(r.error&&PCX){PCX='';r=await sb.from('posts').select('id,user_id,kind,body,bg,media_path,created_at').order('created_at',{ascending:false}).limit(100)}
   if(r.error){L.err=r.error.message;schedule();return}
   L.err='';
-  const fresh=r.data.filter(x=>!D.blocked.has(x.user_id)).map(x=>({id:x.id,uid:x.user_id,t:x.kind,text:x.body||'',bg:x.bg||0,path:x.media_path||'',ts:Date.parse(x.created_at)}));
+  const fresh=r.data.filter(x=>!D.blocked.has(x.user_id)).map(x=>({id:x.id,uid:x.user_id,t:x.kind,text:x.body||'',bg:x.bg||0,path:x.media_path||'',ts:Date.parse(x.created_at),co:x.coauthor||'',cs:x.co_status||''}));
   const have=new Set(fresh.map(p=>p.id));
   D.posts=fresh.concat(D.posts.filter(p=>p.x&&!have.has(p.id))).sort((a,b)=>b.ts-a.ts);
   L.posts=true;needProfiles();schedule();
@@ -935,9 +950,9 @@ function likeBtn(p,cls){
 function pSlots(p){
   const f=D.follows.has(uid+'>'+p.uid),cm=(D.comments[p.id]||[]).length,mine=p.uid===uid;
   return {
-    h:`<div class="post-h"><button class="plink" data-act="profile" data-u="${esc(p.uid)}">${av(p.uid)}<div class="who"><b>${nameHtml(p.uid)}</b><span>${titleOf(p.uid)?esc(titleOf(p.uid))+' · ':''}${esc(rel(p.ts))}</span></div></button>${mine?`<button class="follow on" data-act="delpost" data-id="${esc(p.id)}">Supprimer</button>`:`<button class="follow ${f?'on':''}" data-act="follow" data-u="${esc(p.uid)}">${f?'Abonné':"S'abonner"}</button><button class="follow" data-act="pmore" data-id="${esc(p.id)}" data-u="${esc(p.uid)}" aria-label="Plus d’options" style="padding:6px 10px">⋯</button>`}</div>`,
+    h:`<div class="post-h"><button class="plink" data-act="profile" data-u="${esc(p.uid)}">${av(p.uid)}<div class="who"><b>${nameHtml(p.uid)}${collabTag(p)}</b><span>${titleOf(p.uid)?esc(titleOf(p.uid))+' · ':''}${esc(rel(p.ts))}${collabState(p)}</span></div></button>${mine?`<button class="follow on" data-act="delpost" data-id="${esc(p.id)}">Supprimer</button>`:`<button class="follow ${f?'on':''}" data-act="follow" data-u="${esc(p.uid)}">${f?'Abonné':"S'abonner"}</button><button class="follow" data-act="pmore" data-id="${esc(p.id)}" data-u="${esc(p.uid)}" aria-label="Plus d’options" style="padding:6px 10px">⋯</button>`}</div>`,
     m:mediaHtml(p),
-    c:(p.t!=='text'&&p.text?`<p class="cap">${tagify(p.text)}</p>`:'')+(p.t==='video'?`<p class="vcount">${vcTxt(p)}</p>`:''),
+    c:(mine&&p.co&&p.cs!=='accepted'?`<p class="cap">${p.cs==='declined'?esc(nm(p.co).split(' ')[0])+' a refusé.':'En attente de '+esc(nm(p.co).split(' ')[0])+'.'} Personne d’autre ne voit cette publication. <button type="button" class="linkb" data-act="cosolo" data-id="${esc(p.id)}">La publier seul(e)</button></p>`:'')+(p.t!=='text'&&p.text?`<p class="cap">${tagify(p.text)}</p>`:'')+(p.t==='video'?`<p class="vcount">${vcTxt(p)}</p>`:''),
     a:`<div class="acts">${likeBtn(p,'act')}<button class="act" data-act="comment" data-id="${esc(p.id)}" aria-label="Commenter">${ico('chat')}<span>${cm}</span></button><button class="act" data-act="share" data-id="${esc(p.id)}" aria-label="Partager">${ico('share')}</button>${p.path&&p.t!=='text'&&!String(p.path).includes('|')?`<button class="act" data-act="dl" data-id="${esc(p.id)}" aria-label="Télécharger">${ico('dl')}</button>`:''}</div>`
   };
 }
@@ -945,7 +960,7 @@ function vSlots(p){
   const f=D.follows.has(uid+'>'+p.uid),cm=(D.comments[p.id]||[]).length;
   return {
     m:p.path?`<video src="${esc(postUrl(p.path))}" loop muted playsinline preload="metadata"></video>`:'',
-    i:`<b data-act="profile" data-u="${esc(p.uid)}">${nameHtml(p.uid)}</b><p>${tagify(p.text||'')}</p><small>${esc(rel(p.ts))}</small><small class="vc">${vcTxt(p)}</small>`,
+    i:`<b data-act="profile" data-u="${esc(p.uid)}">${nameHtml(p.uid)}${collabTag(p)}</b><p>${tagify(p.text||'')}</p><small>${esc(rel(p.ts))}</small><small class="vc">${vcTxt(p)}</small>`,
     r:`${p.uid===uid?'':`<button class="vbtn" data-act="follow" data-u="${esc(p.uid)}" aria-label="S'abonner">${av(p.uid,34)}<span>${f?'Abonné':'Suivre'}</span></button>`}${likeBtn(p,'vbtn').replace('<svg class="ico"','<svg class="ico" style="fill:currentColor"')}<button class="vbtn" data-act="comment" data-id="${esc(p.id)}" aria-label="Commenter">${ico('chat')}<span>${cm}</span></button><button class="vbtn" data-act="share" data-id="${esc(p.id)}" aria-label="Partager">${ico('share')}<span>Partager</span></button><button class="vbtn" data-act="dl" data-id="${esc(p.id)}" aria-label="Télécharger">${ico('dl')}</button>`
   };
 }
@@ -991,7 +1006,7 @@ function albumCard(k,list,u){
   const cv=f?(k==='photo'?`<img loading="lazy" src="${esc(postUrl(f.path))}" alt="">`:`<video src="${esc(postUrl(f.path))}#t=0.1" preload="metadata" muted playsinline></video>`):ico(a.ic);
   return `<button class="album" data-act="album" data-k="${k}" data-u="${esc(u||uid)}" aria-label="${a.title}"><div class="cv">${cv}</div><div class="lab"><b>${a.title}</b><span>${list.length} ${k==='photo'?(list.length>1?'photos':'photo'):(list.length>1?'vidéos':'vidéo')}</span></div></button>`;
 }
-function albumList(k,u){return D.posts.filter(p=>p.uid===(u||uid)&&p.t===k&&p.path)}
+function albumList(k,u){return D.posts.filter(p=>ownP(p,u||uid)&&visP(p)&&p.t===k&&p.path)}
 function albumSheet(k,u){
   u=u||uid;curAlbum={k,u,id:null};const a=ALB[k],l=albumList(k,u);
   openSheet(`<h2>${a.title}</h2>`+(l.length?`<div class="agrid">${l.map(p=>`<button class="at" data-act="albumitem" data-id="${esc(p.id)}" aria-label="Ouvrir">${k==='photo'?`<img loading="lazy" src="${esc(postUrl(p.path))}" alt="">`:`<video src="${esc(postUrl(p.path))}#t=0.1" preload="metadata" muted playsinline></video><span class="pl">▶</span>`}</button>`).join('')}</div>`:`<div class="empty" style="margin-top:10px">${a.empty}</div>`));
@@ -1004,7 +1019,7 @@ function albumItem(id){
 function renderAll(){
   head();
   if(typeof lbRefresh==='function')lbRefresh();
-  const posts=D.posts,vids=posts.filter(p=>p.t==='video'),phs=posts.filter(p=>p.t==='photo'&&p.path),mine=posts.filter(p=>p.uid===uid);
+  const posts=D.posts.filter(visP),vids=posts.filter(p=>p.t==='video'),phs=posts.filter(p=>p.t==='photo'&&p.path),mine=posts.filter(p=>ownP(p,uid));
   const fe=$('#feedEmpty');fe.hidden=posts.length>0;fe.textContent=emptyText();
   reconcile($('#feed'),posts,'p');
   const ve=$('#vEmpty');ve.hidden=vids.length>0;ve.textContent=emptyText();$('#vfeed').hidden=!vids.length;
@@ -1021,6 +1036,7 @@ function renderAll(){
   <div class="badges">${bad.map(b=>`<span class="bd ${b[1]?'':'lock'}">${b[0]}${b[1]?'':' · à débloquer'}</span>`).join('')}</div>`);
   $('#mineEmpty').hidden=mine.length>0;
   reconcile($('#mine'),mine,'p');
+  setHtml($('#collabBar'),'collab',collabBarHtml());setHtml($('#sAlb'),'salb',albumsHtml());
   if(openSheetFor&&$('#cmlist'))fillComments(openSheetFor);
   if(flCur&&$('#sheet').classList.contains('open'))fillFl();
   if(view==='user'&&profUser)renderUser();
@@ -1056,12 +1072,12 @@ const HT=/#[\p{L}\p{N}_]{2,30}/gu;
 function tagify(raw){let out='',last=0;String(raw).replace(HT,(m,off)=>{out+=esc(raw.slice(last,off))+`<a class="ht" data-act="tag" data-t="${esc(m)}">${esc(m)}</a>`;last=off+m.length;return m});return out+esc(String(raw).slice(last))}
 function mergePosts(rows){
   const m=new Map(D.posts.map(p=>[p.id,p]));
-  rows.forEach(r=>{const old=m.get(r.id);m.set(r.id,{id:r.id,uid:r.user_id,t:r.kind,text:r.body||'',bg:r.bg||0,path:r.media_path||'',ts:Date.parse(r.created_at),x:old?old.x:1})});
+  rows.forEach(r=>{const old=m.get(r.id);m.set(r.id,{id:r.id,uid:r.user_id,t:r.kind,text:r.body||'',bg:r.bg||0,path:r.media_path||'',ts:Date.parse(r.created_at),x:old?old.x:1,co:r.coauthor!==undefined?(r.coauthor||''):(old?old.co:''),cs:r.co_status!==undefined?(r.co_status||''):(old?old.cs:'')})});
   D.posts=[...m.values()].sort((a,b)=>b.ts-a.ts);needProfiles();schedule();
 }
 const PCOLS='id,user_id,kind,body,bg,media_path,created_at';
 async function loadUserPosts(u){
-  const r=await sb.from('posts').select(PCOLS).eq('user_id',u).order('created_at',{ascending:false}).limit(200);
+  const r=await sb.from('posts').select(PCOLS+PCX).eq('user_id',u).order('created_at',{ascending:false}).limit(200);
   if(!r.error)mergePosts(r.data);
 }
 function openProfile(u){
@@ -1073,7 +1089,7 @@ function openProfile(u){
 }
 function renderUser(){
   const u=profUser;if(!u)return;
-  const posts=D.posts.filter(p=>p.uid===u),f=D.follows.has(uid+'>'+u);
+  const posts=D.posts.filter(p=>ownP(p,u)&&visP(p)),f=D.follows.has(uid+'>'+u);
   const pendF=D.fpend.has(uid+'>'+u),locked=D.priv.has(u)&&u!==uid&&!f&&D.badges[uid]!=='founder';
   const fol=[...D.follows].filter(k=>k.startsWith(u+'>')).length,fans=[...D.follows].filter(k=>k.endsWith('>'+u)).length;
   setHtml($('#uTop'),'utop',`<div class="me"><button class="avbtn" data-act="avview" data-u="${esc(u)}" aria-label="Voir la photo">${av(u,84)}</button><h2>${nameHtml(u)}</h2>${titleOf(u)?`<span class="pill">${esc(titleOf(u))}</span>`:''}<div class="row" style="gap:8px;margin-top:8px;justify-content:center"><button class="btn ${f?'ghost':''}" data-act="follow" data-u="${esc(u)}" style="padding:8px 16px">${f?'Abonné':pendF?'Demande envoyée':D.priv.has(u)?'Demander à suivre':'S’abonner'}</button><button class="btn ghost" data-act="openchat" data-u="${esc(u)}" style="padding:8px 16px">Écrire</button>${u!==uid?`<button class="btn ghost" data-act="umenu" data-u="${esc(u)}" style="padding:8px 14px" aria-label="Plus d’options">⋯</button>`:''}</div></div>${locked?'<div class="empty" style="margin:10px 0">Ce compte est privé. Envoie une demande d’abonnement pour voir ses publications et ses stories.</div>':''}
@@ -1131,6 +1147,7 @@ function termsSheet(){
   <h3>Les données que nous gardons</h3><p>Ton adresse e-mail, ton nom, ta photo de profil, tes publications, stories, commentaires, j’aime, abonnements, ainsi que tes messages privés et les fichiers que tu envoies. Elles sont stockées chez notre hébergeur (Supabase). Nous ne vendons pas tes données.</p>
   <h3>Messages privés</h3><p>Seules les deux personnes de la conversation les voient. Ils ne sont pas affichés dans le tableau de bord du fondateur. Seule exception : si tu signales une personne depuis une discussion, les derniers messages qu’elle t’a envoyés sont joints au signalement.</p>
   <h3>Groupes</h3><p>Tu dois accepter une invitation avant d’entrer dans un groupe. Les membres d’un groupe voient les messages envoyés à partir de leur arrivée. Un groupe compte 100 personnes au maximum. Les administrateurs peuvent retirer des membres et supprimer des messages.</p>
+  <h3>Publications à deux et albums partagés</h3><p>Une publication à deux apparaît sur le profil des deux personnes quand la seconde accepte. Un album partagé est visible par ses membres, qui ont tous accepté l’invitation. Chacun reste responsable de ce qu’il ajoute.</p>
   <h3>Ce qui est interdit</h3><p>• Toute image ou vidéo sexuelle impliquant un mineur : tolérance zéro, compte supprimé immédiatement.<br>• La pornographie et la nudité.<br>• La violence, les menaces, le terrorisme et l’appel à la haine.<br>• Le harcèlement, l’intimidation et la diffusion d’informations privées sur quelqu’un.<br>• Les arnaques, la fraude et l’usurpation d’identité.<br>• La vente ou la promotion de produits illégaux (drogues, armes…).<br>• Les contenus que tu n’as pas le droit de partager (musiques, films ou photos piratés).<br>• Le spam et les faux comptes.</p>
   <h3>Signaler et bloquer</h3><p>Sur chaque publication, commentaire, profil et discussion, tu peux signaler un contenu ou bloquer une personne. Une personne bloquée ne peut plus te voir, te suivre ni t’écrire.</p>
   <h3>Sanctions</h3><p>Le fondateur peut supprimer un contenu, suspendre ou supprimer un compte qui ne respecte pas ces règles, sans préavis si c’est grave. Les contenus gravement illégaux peuvent être conservés et transmis aux autorités compétentes, comme la loi l’exige.</p>
@@ -1385,6 +1402,24 @@ document.addEventListener('click',e=>{
   else if(a==='openstory')openStory(b.dataset.u);
   else if(a==='install')doInstall();
   else if(a==='hideinstall'){instDismissed=true;try{localStorage.setItem('nuvalk_inst','1')}catch(x){}renderInstall()}
+  else if(a==='copick')coPickSheet();
+  else if(a==='copartner'){COPART=b.dataset.u||'';coBtnSync();closeSheet()}
+  else if(a==='coans'){const i=b.dataset.id,v=b.dataset.v==='1';guarded('co'+i,async()=>{const r=await sb.rpc('answer_collab',{pid:i,ok:v});if(r.error)throw r.error;await loadPosts();toast(v?'Publication ajoutée à ton profil':'Refusé')})}
+  else if(a==='cosolo'){const i=b.dataset.id;guarded('cs'+i,async()=>{const r=await sb.rpc('collab_publish_solo',{pid:i});if(r.error)throw r.error;await loadPosts();toast('Publié seul(e)')})}
+  else if(a==='coleave'){const i=b.dataset.id;if(!confirm('Retirer ta collaboration ? La publication reste chez l’autre personne.'))return;closeSheet();guarded('cl'+i,async()=>{const r=await sb.rpc('leave_collab',{pid:i});if(r.error)throw r.error;await loadPosts();toast('Collaboration retirée')})}
+  else if(a==='salnew')newAlbumSheet();
+  else if(a==='salcreate')guarded('salc',createAlbum);
+  else if(a==='salbum')showAlbum(b.dataset.id);
+  else if(a==='saladd')pickAlbumFiles(b.dataset.id);
+  else if(a==='salinvite')inviteAlbumSheet(b.dataset.id);
+  else if(a==='salinvgo')guarded('salig',()=>inviteAlbum(b.dataset.id));
+  else if(a==='salmem')albumMemberSheet(b.dataset.id,b.dataset.u);
+  else if(a==='salrm'){const al=b.dataset.id,u=b.dataset.u;if(!confirm('Retirer '+nm(u)+' de l’album ?'))return;guarded('salr'+u,async()=>{const r=await sb.rpc('remove_album_member',{aid:al,target:u});if(r.error)throw r.error;await loadAlbums();showAlbum(al);toast('Membre retiré')})}
+  else if(a==='salleave'){const al=b.dataset.id;if(!confirm('Quitter cet album ?'))return;guarded('sall',async()=>{const r=await sb.rpc('leave_album',{aid:al});if(r.error)throw r.error;closeSheet();await loadAlbums();toast('Tu as quitté l’album')})}
+  else if(a==='saldel'){const al=b.dataset.id;if(!confirm('Supprimer cet album pour tout le monde ?'))return;guarded('sald',async()=>{const r=await sb.rpc('delete_shared_album',{aid:al});if(r.error)throw r.error;closeSheet();await loadAlbums();toast('Album supprimé')})}
+  else if(a==='salitem')openAlbumItem(b.dataset.id,b.dataset.i);
+  else if(a==='salitemdel'){const al=b.dataset.al,it=b.dataset.id;if(!confirm('Supprimer cet élément ?'))return;guarded('sid'+it,async()=>{const r=await sb.from('shared_album_items').delete().eq('id',it).select('id');if(r.error)throw r.error;await loadAlbums();showAlbum(al);toast('Élément supprimé')})}
+  else if(a==='alans'){const al=b.dataset.id,v=b.dataset.v==='1';guarded('al'+al,async()=>{const r=await sb.rpc('answer_album_invite',{aid:al,ok:v});if(r.error)throw r.error;await loadAlbums();toast(v?'Tu as rejoint l’album':'Invitation refusée')})}
   else if(a==='newgroup')newGroupSheet();
   else if(a==='gpick'){const u=b.dataset.u;if(GSEL.has(u))GSEL.delete(u);else{if(GSEL.size>=99){toast('100 personnes au maximum');return}GSEL.add(u)}b.classList.toggle('sel',GSEL.has(u));const c=$('#gCount');if(c)c.textContent=GSEL.size+' choisie'+(GSEL.size>1?'s':'')}
   else if(a==='gcreate')guarded('mkg',createGroup);
@@ -1574,10 +1609,11 @@ $('#publish').addEventListener('click',()=>{
       }
       const row={kind:chosen?chosen.kind:'text',body:text||null,bg:bg};
       if(path)row.media_path=path;
+      const withCo=COPART;if(withCo)row.coauthor=withCo;
       const r=await sb.from('posts').insert(row);
       if(r.error)throw r.error;
       $('#txt').value='';$('#cnt').textContent='0 / 280';clearChosen();
-      $('#selInfo').textContent='Aucun fichier choisi';addXp(20);confetti(80);await loadPosts();go('feed');toast('Publié ! +20 XP'+note);
+      $('#selInfo').textContent='Aucun fichier choisi';COPART='';coBtnSync();addXp(20);confetti(80);await loadPosts();go('feed');toast(withCo?'Envoyé à '+nm(withCo).split(' ')[0]+' : visible quand la personne accepte':'Publié ! +20 XP'+note);
     }finally{btn.textContent='Publier et gagner 20 XP';btn.disabled=false}
   });
 });
@@ -2370,7 +2406,7 @@ async function loadNotifs(){
 }
 function notifPlain(k,a){
   const who=nm(a).split(' ')[0];
-  return k==='like'?who+' a aimé ta publication':k==='comment'?who+' a commenté ta publication':who+' s’est abonné à toi';
+  return k==='collab'?who+' te propose une publication à deux':k==='album'?who+' t’invite dans un album partagé':k==='like'?who+' a aimé ta publication':k==='comment'?who+' a commenté ta publication':who+' s’est abonné à toi';
 }
 function renderBell(){
   const n=D.notifs.filter(x=>!x.seen).length,b=$('#chipBell');
@@ -2423,7 +2459,7 @@ function notifSheet(){
   });
   $('#sheetBody').querySelectorAll('[data-nid]').forEach(b=>b.addEventListener('click',()=>{
     const n=D.notifs.find(x=>x.id===b.dataset.nid);closeSheet();if(!n)return;
-    if(n.k!=='follow'&&n.post&&byId(n.post))commentSheet(n.post);else if(n.k==='follow')go('me');
+    if(n.k==='collab'||n.k==='album')go('feed');else if(n.k!=='follow'&&n.post&&byId(n.post))commentSheet(n.post);else if(n.k==='follow')go('me');
   }));
   const ids=D.notifs.filter(n=>!n.seen).map(n=>n.id);
   if(ids.length){
@@ -2626,7 +2662,8 @@ function userMenuSheet(u,inChat){
 }
 function postMenuSheet(pid,u){
   const bl=D.blocked.has(u);
-  swapSheet(`<h2>Cette publication</h2><div class="act-sheet"><button type="button" data-act="rpopen" data-k="post" data-u="${esc(u)}" data-t="${esc(pid)}">Signaler la publication</button><button type="button" data-act="rpopen" data-k="user" data-u="${esc(u)}" data-t="">Signaler le compte</button><button type="button" class="danger" data-act="${bl?'unblock':'block'}" data-u="${esc(u)}">${bl?'Débloquer':'Bloquer'} ${esc(nm(u).split(' ')[0])}</button></div>`);
+  const po=byId(pid);
+  swapSheet(`<h2>Cette publication</h2><div class="act-sheet">${po&&po.co===uid&&po.cs==='accepted'?`<button type="button" data-act="coleave" data-id="${esc(pid)}">Retirer ma collaboration</button>`:''}<button type="button" data-act="rpopen" data-k="post" data-u="${esc(u)}" data-t="${esc(pid)}">Signaler la publication</button><button type="button" data-act="rpopen" data-k="user" data-u="${esc(u)}" data-t="">Signaler le compte</button><button type="button" class="danger" data-act="${bl?'unblock':'block'}" data-u="${esc(u)}">${bl?'Débloquer':'Bloquer'} ${esc(nm(u).split(' ')[0])}</button></div>`);
 }
 function reportSheet(kind,target,tid){
   RP={kind,target,tid};
@@ -2821,15 +2858,144 @@ function pickGroupPhoto(gid){
   });
   document.body.appendChild(inp);inp.click();
 }
+/* ---------- collaboration ---------- */
+function collabTag(p){return p.co&&p.cs==='accepted'?' et '+nameHtml(p.co):''}
+function collabState(p){
+  if(!p.co||p.cs==='accepted'||p.uid!==uid)return '';
+  return ' · '+(p.cs==='declined'?esc(nm(p.co).split(' ')[0])+' a refusé':'en attente de '+esc(nm(p.co).split(' ')[0]));
+}
+function coBtnSync(){const b=$('#coBtn');if(b)b.textContent=COPART?'Avec '+nm(COPART)+' (changer)':'Publier avec quelqu’un'}
+function coPickSheet(){
+  const ex=new Set();
+  openSheet(`<h2>Publier avec…</h2><p class="hint" style="margin:0 0 6px">La personne devra accepter. Tant qu’elle n’a pas accepté, toi seul vois la publication.</p>${COPART?'<button type="button" class="btn ghost" data-act="copartner" data-u="" style="width:100%">Publier sans partenaire</button>':''}<input class="search" id="gSearch" placeholder="Chercher une personne" aria-label="Chercher une personne" autocomplete="off" style="margin-top:8px"><div class="gpl" id="gList"></div>`);
+  const draw=()=>{
+    const q=($('#gSearch').value||'').trim().toLowerCase();
+    $('#gList').innerHTML=Object.keys(D.profiles).filter(u=>u!==uid&&!D.blocked.has(u)&&(!q||D.profiles[u].toLowerCase().includes(q))).sort((a,b)=>D.profiles[a].localeCompare(D.profiles[b])).slice(0,60)
+      .map(u=>`<button type="button" class="conv" data-act="copartner" data-u="${esc(u)}" style="margin-top:8px">${av(u,40)}<div class="who"><b>${esc(D.profiles[u])}</b></div></button>`).join('')||'<div class="empty" style="margin-top:10px">Personne ne correspond.</div>';
+  };
+  $('#gSearch').addEventListener('input',draw);draw();
+}
+function collabBarHtml(){
+  const inv=D.posts.filter(p=>p.co===uid&&p.cs==='pending');
+  const ai=Object.values(D.albums).filter(a=>(D.amem[a.id]||[]).some(m=>m.uid===uid&&m.status==='invited'));
+  return inv.map(p=>`<div class="card cbn"><b>${esc(nm(p.uid))} te propose une publication à deux</b><p>${p.text?esc(p.text.slice(0,120)):p.t==='video'?'Une vidéo':p.t==='photo'?'Une photo':''}</p><div class="row"><button class="btn" data-act="coans" data-id="${esc(p.id)}" data-v="1">Accepter</button><button class="btn ghost" data-act="coans" data-id="${esc(p.id)}" data-v="0">Refuser</button></div></div>`).join('')
+   +ai.map(a=>`<div class="card cbn"><b>${esc(nm(a.owner))} t’invite dans l’album « ${esc(a.title)} »</b><div class="row"><button class="btn" data-act="alans" data-id="${esc(a.id)}" data-v="1">Accepter</button><button class="btn ghost" data-act="alans" data-id="${esc(a.id)}" data-v="0">Refuser</button></div></div>`).join('');
+}
+
+/* ---------- albums partagés ---------- */
+async function loadAlbums(){
+  try{
+    const a=await sb.from('shared_albums').select('id,title,owner,created_at').limit(300);if(a.error)return;
+    const b=await sb.from('shared_album_members').select('album_id,user_id,status,invited_by').limit(3000);if(b.error)return;
+    const c=await sb.from('shared_album_items').select('id,album_id,user_id,kind,media_path,created_at').order('created_at',{ascending:true}).limit(3000);
+    const al={};(a.data||[]).forEach(x=>{al[x.id]={id:x.id,title:x.title,owner:x.owner,ts:Date.parse(x.created_at)}});
+    const mm={};(b.data||[]).forEach(x=>{(mm[x.album_id]=mm[x.album_id]||[]).push({uid:x.user_id,status:x.status,by:x.invited_by})});
+    const it={};((c&&c.data)||[]).forEach(x=>{(it[x.album_id]=it[x.album_id]||[]).push({id:x.id,uid:x.user_id,k:x.kind,path:x.media_path,ts:Date.parse(x.created_at)})});
+    D.albums=al;D.amem=mm;D.aitems=it;needProfiles();schedule();
+    const o=document.querySelector('#sheetBody [data-salb]');
+    if(o&&$('#sheet').classList.contains('open')){if(al[o.dataset.salb])$('#sheetBody').innerHTML=salbumHtml(o.dataset.salb);else closeSheet()}
+  }catch(e){}
+}
+function subscribeAlbums(){
+  try{
+    const rA=debounced(loadAlbums,250);
+    const ch=sb.channel('nuvalk-collab');
+    ['shared_albums','shared_album_members','shared_album_items'].forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t},()=>rA()));
+    ch.subscribe();
+  }catch(e){}
+}
+function albumsHtml(){
+  const l=Object.values(D.albums).filter(a=>(D.amem[a.id]||[]).some(m=>m.uid===uid&&m.status==='active')).sort((a,b)=>b.ts-a.ts);
+  const row=a=>{
+    const its=D.aitems[a.id]||[],cover=[...its].reverse().find(x=>x.k==='photo'),n=(D.amem[a.id]||[]).filter(m=>m.status==='active').length;
+    return `<button class="conv" data-act="salbum" data-id="${esc(a.id)}" style="margin-top:8px">${cover?`<img class="thumb" alt="" src="${esc(postUrl(cover.path))}">`:`<div class="thumb">${esc((a.title[0]||'A').toUpperCase())}</div>`}<div class="who"><b>${esc(a.title)}</b><span>${n} membre${n>1?'s':''} · ${its.length} élément${its.length>1?'s':''}</span></div></button>`;
+  };
+  return `<div class="salb-t"><h3>Albums partagés</h3><button class="btn ghost" data-act="salnew" style="padding:6px 12px">Nouveau</button></div>`+(l.length?l.map(row).join(''):'<div class="empty" style="margin:6px 0">Crée un album et invite des amis : chacun peut y ajouter des photos et des vidéos.</div>');
+}
+function newAlbumSheet(){
+  GSEL=new Set();
+  swapSheet(`<h2>Nouvel album partagé</h2><input class="search" id="gName" maxlength="40" placeholder="Nom de l’album" aria-label="Nom de l’album" autocomplete="off"><p class="hint" style="margin:8px 0 0">Les personnes invitées devront accepter (30 personnes au maximum).</p><input class="search" id="gSearch" placeholder="Chercher une personne" aria-label="Chercher une personne" autocomplete="off" style="margin-top:8px"><div class="gpl" id="gList"></div><p class="hint" id="gCount" style="margin:8px 0 0">0 choisie</p><button class="btn" data-act="salcreate" style="width:100%;margin-top:6px">Créer l’album</button>`);
+  wirePicker(new Set());
+}
+async function createAlbum(){
+  const name=($('#gName').value||'').trim();
+  if(!name){toast('Donne un nom à l’album');return}
+  const r=await sb.rpc('create_shared_album',{p_title:name,p_members:[...GSEL]});
+  if(r.error)throw r.error;
+  await loadAlbums();showAlbum(r.data);toast('Album créé');
+}
+function salbumHtml(aid){
+  const a=D.albums[aid];
+  if(!a)return '<h2>Album</h2><div class="empty">Album introuvable.</div>';
+  const mem=D.amem[aid]||[],own=a.owner===uid;
+  const its=[...(D.aitems[aid]||[])].reverse(),act=mem.filter(m=>m.status==='active'),inv=mem.filter(m=>m.status==='invited');
+  const names=act.map(m=>nm(m.uid).split(' ')[0]).join(', ');
+  return `<div data-salb="${esc(aid)}"><h2 style="margin-bottom:4px">${esc(a.title)}</h2><small style="color:var(--muted)">${esc(names)}${inv.length?' · '+inv.length+' invité'+(inv.length>1?'s':''):''}</small>
+  <div class="act-sheet"><button type="button" data-act="saladd" data-id="${esc(aid)}">Ajouter des photos ou des vidéos</button>${own?`<button type="button" data-act="salinvite" data-id="${esc(aid)}">Inviter des personnes</button>`:''}</div>
+  ${its.length?`<div class="sgrid">${its.map((x,i)=>`<div class="sc"><button type="button" data-act="salitem" data-id="${esc(aid)}" data-i="${esc(x.id)}" aria-label="Ouvrir">${x.k==='photo'?`<img loading="lazy" alt="" src="${esc(postUrl(x.path))}">`:`<video src="${esc(postUrl(x.path))}#t=0.1" preload="metadata" muted playsinline></video><span class="pl">▶</span>`}</button>${(x.uid===uid||own)?`<button type="button" class="xd" data-act="salitemdel" data-al="${esc(aid)}" data-id="${esc(x.id)}" aria-label="Supprimer">✕</button>`:''}</div>`).join('')}</div>`:'<div class="empty" style="margin-top:10px">Aucun élément pour l’instant.</div>'}
+  ${own&&(act.length>1||inv.length)?'<div class="sect">Membres</div>'+mem.filter(m=>m.uid!==uid).map(m=>`<div class="arow">${av(m.uid,40)}<div class="who"><b>${esc(nm(m.uid))}</b><span>${m.status==='invited'?'Invité':'Membre'}</span></div><button class="btn ghost" data-act="salmem" data-id="${esc(aid)}" data-u="${esc(m.uid)}">Gérer</button></div>`).join(''):''}
+  <div class="act-sheet" style="margin-top:12px">${own?`<button type="button" class="danger" data-act="saldel" data-id="${esc(aid)}">Supprimer l’album</button>`:`<button type="button" class="danger" data-act="salleave" data-id="${esc(aid)}">Quitter l’album</button>`}</div></div>`;
+}
+function showAlbum(aid){swapSheet(salbumHtml(aid))}
+function albumMemberSheet(aid,u){
+  swapSheet(`<h2>${esc(nm(u))}</h2><div class="act-sheet"><button type="button" class="danger" data-act="salrm" data-id="${esc(aid)}" data-u="${esc(u)}">Retirer de l’album</button><button type="button" data-act="salbum" data-id="${esc(aid)}">Retour</button></div>`);
+}
+function inviteAlbumSheet(aid){
+  GSEL=new Set();
+  const ex=new Set((D.amem[aid]||[]).map(m=>m.uid));
+  swapSheet(`<h2>Inviter dans l’album</h2><input class="search" id="gSearch" placeholder="Chercher une personne" aria-label="Chercher une personne" autocomplete="off"><div class="gpl" id="gList"></div><p class="hint" id="gCount" style="margin:8px 0 0">0 choisie</p><button class="btn" data-act="salinvgo" data-id="${esc(aid)}" style="width:100%;margin-top:6px">Inviter</button>`);
+  wirePicker(ex);
+}
+async function inviteAlbum(aid){
+  if(!GSEL.size){toast('Choisis au moins une personne');return}
+  const r=await sb.rpc('invite_to_album',{aid,p_members:[...GSEL]});
+  if(r.error)throw r.error;
+  await loadAlbums();showAlbum(aid);toast('Invitations envoyées');
+}
+function pickAlbumFiles(aid){
+  const inp=document.createElement('input');inp.type='file';inp.accept='image/*,video/*';inp.multiple=true;inp.style.display='none';
+  inp.addEventListener('change',()=>{const fs=[...inp.files].slice(0,10);inp.remove();if(!fs.length)return;
+    guarded('saladdgo',async()=>{
+      let ok=0;
+      for(let i=0;i<fs.length;i++){
+        const f=fs[i];
+        if(f.size>MAXBYTES){toast('« '+f.name+' » est trop lourd (50 Mo maximum)');continue}
+        const isV=isVidF(f);if(!isV&&!isImgF(f))continue;
+        toast('Envoi '+(i+1)+' / '+fs.length+'…');
+        let body=f,ext=extOf(f),ct=f.type||'application/octet-stream';
+        if(!isV&&f.size>200000&&!/gif|svg/i.test(ct)){const sh=await shrink(f,1600,.82);if(sh&&sh!==f&&sh.size<f.size){body=sh;ext='jpg';ct='image/jpeg'}}
+        const path=uid+'/album_'+Date.now()+'_'+rnd()+'.'+ext;
+        const up=await sb.storage.from('posts').upload(path,body,{contentType:ct,upsert:false});
+        if(up.error){console.error(up.error);continue}
+        const r=await sb.from('shared_album_items').insert({album_id:aid,kind:isV?'video':'photo',media_path:path});
+        if(r.error){toast(errText(r.error));continue}
+        ok++;
+      }
+      await loadAlbums();showAlbum(aid);
+      toast(ok?ok+' élément'+(ok>1?'s ajoutés':' ajouté'):'Rien n’a pu être ajouté');
+    });
+  });
+  document.body.appendChild(inp);inp.click();
+}
+function openAlbumItem(aid,iid){
+  const its=[...(D.aitems[aid]||[])].reverse(),x=its.find(q=>q.id===iid);if(!x)return;
+  if(x.k==='photo'){
+    const ph=its.filter(q=>q.k==='photo');
+    openLB(ph.map(q=>q.path),ph.findIndex(q=>q.id===iid),null,x.uid);
+    return;
+  }
+  const a=D.albums[aid],canDel=x.uid===uid||(a&&a.owner===uid);
+  swapSheet(`<div class="aview"><div class="row" style="justify-content:space-between"><button class="btn ghost" data-act="salbum" data-id="${esc(aid)}" style="padding:8px 14px">Retour</button><small style="color:var(--muted)">${esc(nm(x.uid))} · ${esc(rel(x.ts))}</small></div><video controls autoplay playsinline src="${esc(postUrl(x.path))}" style="width:100%;border-radius:14px;margin-top:10px;max-height:60vh;background:#000"></video>${canDel?`<button class="btn ghost" data-act="salitemdel" data-al="${esc(aid)}" data-id="${esc(iid)}" style="width:100%;margin-top:10px">Supprimer</button>`:''}</div>`);
+}
 async function start(user){
   if(started)return;started=true;
   uid=user.id;
   $('#auth').hidden=true;$('#app').hidden=false;
   go('feed');renderAll();
   await loadPrivacy();
-  await Promise.all([loadProfiles(),loadPosts(),loadLikes(),loadComments(),loadFollows(),loadMsgs(),loadChats(),loadProgress(),loadStories(),loadNotifs(),loadGroups()]);
+  await Promise.all([loadProfiles(),loadPosts(),loadLikes(),loadComments(),loadFollows(),loadMsgs(),loadChats(),loadProgress(),loadStories(),loadNotifs(),loadGroups(),loadAlbums()]);
   await loadGroupMsgs();
-  subscribe();subscribeGroups();startPresence();schedule();loadVStats();
+  subscribe();subscribeGroups();subscribeAlbums();startPresence();schedule();loadVStats();
   if('Notification' in window&&Notification.permission==='granted')enablePush(false);
   setInterval(()=>{if(document.visibilityState==='visible'){schedule();loadVStats()}},60000);
 }
