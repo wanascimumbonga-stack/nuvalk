@@ -462,6 +462,9 @@ body.invideo .fab .ico{width:22px;height:22px}
 .rrow b{display:block}.rrow p{margin:4px 0;font-size:13px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
 .rrow .row{gap:6px;flex-wrap:wrap;margin-top:6px}.rrow .btn{padding:7px 12px;font-size:13px}
 textarea.search{min-height:70px;resize:vertical}
+.gsn{font-size:12px;font-weight:700;color:var(--muted);margin:0 0 0 8px}
+.conv.sel{outline:2px solid var(--accent);outline-offset:-2px}
+.gpl{max-height:42vh;overflow:auto;margin-top:6px}
 </style>
 </head>
 <body>
@@ -674,10 +677,12 @@ const AUDMIME={m4a:'audio/mp4','3gp':'audio/3gpp',amr:'audio/amr',aac:'audio/aac
 
 /* ---------- état ---------- */
 let uid=null,view='feed',chatWith=null,openSheetFor=null;
-const D={cl:{},notifs:[],notifOk:false,badges:{},avatars:{},stories:[],profiles:{},posts:[],likes:{},comments:{},follows:new Set(),msgs:[],chats:{},chatsOk:false,my:{is_private:false,who_msg:'all',hide_online:false,hide_seen:false},priv:new Set(),blocked:new Set(),fpend:new Set()};
+const D={cl:{},notifs:[],notifOk:false,badges:{},avatars:{},stories:[],profiles:{},posts:[],likes:{},comments:{},follows:new Set(),msgs:[],chats:{},chatsOk:false,my:{is_private:false,who_msg:'all',hide_online:false,hide_seen:false},priv:new Set(),blocked:new Set(),fpend:new Set(),groups:{},gmem:{},gread:{},gmsgs:[],dm:[]};
 const L={posts:false,err:''};
 const S={xp:0,coins:50,streak:0,last:'',loaded:false};
 let reads={};
+const isG=o=>typeof o==='string'&&o.startsWith('g:');
+const gidOf=o=>String(o).slice(2);
 try{reads=JSON.parse(localStorage.getItem('nuvalk_reads')||'{}')||{}}catch(e){reads={}}
 function saveReads(){try{localStorage.setItem('nuvalk_reads',JSON.stringify(reads))}catch(e){}}
 
@@ -788,7 +793,7 @@ let pfWant=debounced(loadProfiles,400);
 function needProfiles(){
   const miss=[];
   D.posts.forEach(p=>{if(!D.profiles[p.uid])miss.push(p.uid)});
-  D.msgs.forEach(x=>{if(!D.profiles[x.from])miss.push(x.from);if(!D.profiles[x.to])miss.push(x.to)});
+  D.msgs.forEach(x=>{if(!D.profiles[x.from])miss.push(x.from);if(!isG(x.to)&&!D.profiles[x.to])miss.push(x.to)});
   Object.values(D.comments).forEach(l=>l.forEach(c=>{if(!D.profiles[c.uid])miss.push(c.uid)}));
   D.notifs.forEach(n=>{if(n.actor&&!D.profiles[n.actor])miss.push(n.actor)});
   if(miss.length)pfWant();
@@ -838,9 +843,10 @@ async function loadChats(){
   schedule();
 }
 function chatState(o){
+  if(isG(o)){const me=(D.gmem[gidOf(o)]||[]).find(m=>m.uid===uid);return me&&me.status==='invited'?'ginvite':'open'}
   if(!D.chatsOk)return 'open';
   const c=D.chats[o];
-  if(!c)return D.msgs.some(x=>x.from===o||x.to===o)?'open':'new';
+  if(!c)return D.dm.some(x=>x.from===o||x.to===o)?'open':'new';
   if(c.status==='accepted')return 'open';
   const mine=c.requester===uid;
   if(c.status==='pending')return mine?'waiting':'incoming';
@@ -862,8 +868,8 @@ async function loadMsgs(){
   if(r.error)r=await sb.from('messages').select('id,sender,receiver,kind,body,media_path,created_at,read_at').order('created_at',{ascending:true}).limit(1000);
   if(r.error)r=await sb.from('messages').select('id,sender,receiver,kind,body,media_path,created_at').order('created_at',{ascending:true}).limit(1000);
   if(r.error)return;
-  D.msgs=r.data.filter(x=>!D.blocked.has(x.sender===uid?x.receiver:x.sender)).map(x=>({id:x.id,from:x.sender,to:x.receiver,k:x.kind,text:x.body||'',path:x.media_path||'',ts:Date.parse(x.created_at),rd:x.read_at?Date.parse(x.read_at):0,re:x.reply_to||'',ed:x.edited_at?1:0}));
-  needProfiles();schedule();
+  D.dm=r.data.filter(x=>!D.blocked.has(x.sender===uid?x.receiver:x.sender)).map(x=>({id:x.id,from:x.sender,to:x.receiver,k:x.kind,text:x.body||'',path:x.media_path||'',ts:Date.parse(x.created_at),rd:x.read_at?Date.parse(x.read_at):0,re:x.reply_to||'',ed:x.edited_at?1:0}));
+  D.msgs=D.dm.concat(D.gmsgs);needProfiles();schedule();
 }
 function subscribe(){
   const ev=(table,fn)=>({event:'*',schema:'public',table,fn});
@@ -1124,6 +1130,7 @@ function termsSheet(){
   <h3>Âge minimum</h3><p>Tu dois avoir au moins 13 ans pour utiliser Nuvalk.</p>
   <h3>Les données que nous gardons</h3><p>Ton adresse e-mail, ton nom, ta photo de profil, tes publications, stories, commentaires, j’aime, abonnements, ainsi que tes messages privés et les fichiers que tu envoies. Elles sont stockées chez notre hébergeur (Supabase). Nous ne vendons pas tes données.</p>
   <h3>Messages privés</h3><p>Seules les deux personnes de la conversation les voient. Ils ne sont pas affichés dans le tableau de bord du fondateur. Seule exception : si tu signales une personne depuis une discussion, les derniers messages qu’elle t’a envoyés sont joints au signalement.</p>
+  <h3>Groupes</h3><p>Tu dois accepter une invitation avant d’entrer dans un groupe. Les membres d’un groupe voient les messages envoyés à partir de leur arrivée. Un groupe compte 100 personnes au maximum. Les administrateurs peuvent retirer des membres et supprimer des messages.</p>
   <h3>Ce qui est interdit</h3><p>• Toute image ou vidéo sexuelle impliquant un mineur : tolérance zéro, compte supprimé immédiatement.<br>• La pornographie et la nudité.<br>• La violence, les menaces, le terrorisme et l’appel à la haine.<br>• Le harcèlement, l’intimidation et la diffusion d’informations privées sur quelqu’un.<br>• Les arnaques, la fraude et l’usurpation d’identité.<br>• La vente ou la promotion de produits illégaux (drogues, armes…).<br>• Les contenus que tu n’as pas le droit de partager (musiques, films ou photos piratés).<br>• Le spam et les faux comptes.</p>
   <h3>Signaler et bloquer</h3><p>Sur chaque publication, commentaire, profil et discussion, tu peux signaler un contenu ou bloquer une personne. Une personne bloquée ne peut plus te voir, te suivre ni t’écrire.</p>
   <h3>Sanctions</h3><p>Le fondateur peut supprimer un contenu, suspendre ou supprimer un compte qui ne respecte pas ces règles, sans préavis si c’est grave. Les contenus gravement illégaux peuvent être conservés et transmis aux autorités compétentes, comme la loi l’exige.</p>
@@ -1378,6 +1385,22 @@ document.addEventListener('click',e=>{
   else if(a==='openstory')openStory(b.dataset.u);
   else if(a==='install')doInstall();
   else if(a==='hideinstall'){instDismissed=true;try{localStorage.setItem('nuvalk_inst','1')}catch(x){}renderInstall()}
+  else if(a==='newgroup')newGroupSheet();
+  else if(a==='gpick'){const u=b.dataset.u;if(GSEL.has(u))GSEL.delete(u);else{if(GSEL.size>=99){toast('100 personnes au maximum');return}GSEL.add(u)}b.classList.toggle('sel',GSEL.has(u));const c=$('#gCount');if(c)c.textContent=GSEL.size+' choisie'+(GSEL.size>1?'s':'')}
+  else if(a==='gcreate')guarded('mkg',createGroup);
+  else if(a==='ginfo')groupSheet(b.dataset.g);
+  else if(a==='gaddsheet')addMembersSheet(b.dataset.g);
+  else if(a==='gaddgo')guarded('gadd',()=>addMembers(b.dataset.g));
+  else if(a==='gmem')gMemSheet(b.dataset.g,b.dataset.u);
+  else if(a==='gmkadm'){const g=b.dataset.g,u=b.dataset.u,v=b.dataset.v==='1';guarded('gma'+u,async()=>{const r=await sb.rpc('set_group_admin',{gid:g,target:u,flag:v});if(r.error)throw r.error;await loadGroups();swapSheet(groupInfoHtml(g));toast(v?'Nommé administrateur':'Administrateur retiré')})}
+  else if(a==='grm'){const g=b.dataset.g,u=b.dataset.u;if(!confirm('Retirer '+nm(u)+' du groupe ?'))return;guarded('grm'+u,async()=>{const r=await sb.rpc('remove_group_member',{gid:g,target:u});if(r.error)throw r.error;await loadGroups();swapSheet(groupInfoHtml(g));toast('Membre retiré')})}
+  else if(a==='gedit')editGroupSheet(b.dataset.g);
+  else if(a==='gsave'){const g=b.dataset.g,v=($('#gnName').value||'').trim();guarded('gsv',async()=>{const r=await sb.rpc('update_group',{gid:g,p_name:v,p_avatar:null});if(r.error)throw r.error;await loadGroups();swapSheet(groupInfoHtml(g));toast('Nom modifié')})}
+  else if(a==='gphoto')pickGroupPhoto(b.dataset.g);
+  else if(a==='gleave'){const g=b.dataset.g;if(!confirm('Quitter ce groupe ?'))return;guarded('glv',async()=>{const r=await sb.rpc('leave_group',{gid:g});if(r.error)throw r.error;closeSheet();await Promise.all([loadGroups(),loadGroupMsgs()]);if(chatWith==='g:'+g)go('msgs');toast('Tu as quitté le groupe')})}
+  else if(a==='gdel'){const g=b.dataset.g;if(!confirm('Supprimer ce groupe pour tout le monde ? Les messages seront perdus.'))return;guarded('gdl',async()=>{const r=await sb.rpc('delete_group',{gid:g});if(r.error)throw r.error;closeSheet();await Promise.all([loadGroups(),loadGroupMsgs()]);if(chatWith==='g:'+g)go('msgs');toast('Groupe supprimé')})}
+  else if(a==='gaccept'){const o=chatWith;if(o&&isG(o))guarded('gac',async()=>{const r=await sb.rpc('answer_group_invite',{gid:gidOf(o),ok:true});if(r.error)throw r.error;await Promise.all([loadGroups(),loadGroupMsgs()]);toast('Tu as rejoint le groupe')})}
+  else if(a==='gdecline'){const o=chatWith;if(o&&isG(o))guarded('gdc',async()=>{const r=await sb.rpc('answer_group_invite',{gid:gidOf(o),ok:false});if(r.error)throw r.error;go('msgs');await loadGroups();toast('Invitation refusée')})}
   else if(a==='privsheet')privSheet();
   else if(a==='folreq')folReqSheet();
   else if(a==='folans'){const u=b.dataset.u,v=b.dataset.v==='1';guarded('fa'+u,async()=>{const r=await sb.rpc('answer_follow',{f:u,ok:v});if(r.error)throw r.error;await loadFollows();$('#sheetBody').innerHTML=folReqHtml();toast(v?'Demande acceptée':'Demande refusée')})}
@@ -1385,7 +1408,7 @@ document.addEventListener('click',e=>{
   else if(a==='mydata')guarded('mydata',exportData);
   else if(a==='umenu')userMenuSheet(b.dataset.u);
   else if(a==='pmore')postMenuSheet(id,b.dataset.u);
-  else if(a==='chatmore'){if(chatWith)userMenuSheet(chatWith,true)}
+  else if(a==='chatmore'){if(chatWith){if(isG(chatWith))groupSheet(gidOf(chatWith));else userMenuSheet(chatWith,true)}}
   else if(a==='creport')reportSheet('comment',b.dataset.u,id);
   else if(a==='rpopen')reportSheet(b.dataset.k,b.dataset.u,b.dataset.t||'');
   else if(a==='rpsend')sendReport();
@@ -1564,6 +1587,7 @@ const KIND_LABEL={voice:'Message vocal',photo:'Photo',video:'Vidéo',file:'Docum
 function convos(){
   const m=new Map();
   D.msgs.forEach(x=>{
+    if(isG(x.to))return;
     const o=x.from===uid?x.to:x.from;let c=m.get(o);
     if(!c){c={u:o,last:x,unread:0};m.set(o,c)}
     c.last=x;if(x.to===uid&&x.ts>(reads[o]||0))c.unread++;
@@ -1575,12 +1599,15 @@ function renderMsgs(){
   const all=convos();
   const reqs=all.filter(c=>chatState(c.u)==='incoming');
   const cs=all.filter(c=>{const t=chatState(c.u);return t!=='incoming'&&t!=='declined'});
-  const ce=$('#convEmpty');ce.hidden=cs.length>0||reqs.length>0;
+  const gl=groupRows(),ginv=gl.filter(g=>g.status==='invited'),gact=gl.filter(g=>g.status==='active');
+  const ce=$('#convEmpty');ce.hidden=cs.length>0||reqs.length>0||gl.length>0;
   ce.textContent='Aucune conversation pour l’instant. Touche « Nouveau » pour écrire à quelqu’un.';
  const row=c=>`<button class="conv" data-act="openchat" data-u="${esc(c.u)}">${av(c.u,44)}<div class="who"><b>${nameHtml(c.u)}</b><span>${esc((c.last.from===uid?'Toi : ':'')+previewOf(c.last))}</span></div><div style="text-align:right"><small style="color:var(--muted)">${esc(rel(c.last.ts))}</small>${c.unread?`<div class="ub">${c.unread}</div>`:''}</div></button>`;
   const rq=reqs.length?`<div class="rq">Demandes de message (${reqs.length})</div>`+reqs.map(c=>row(c).replace('<div class="ub">','<div class="ub">')).join('')+(cs.length?'<div class="rq" style="color:var(--muted)">Conversations</div>':''):'';
-  setHtml($('#convs'),'convs',rq+cs.map(row).join(''));
-  const tot=cs.reduce((n,c)=>n+c.unread,0)+reqs.length;
+  const grow=g=>`<button class="conv" data-act="openchat" data-u="g:${esc(g.id)}">${gav(g,44)}<div class="who"><b>${esc(g.name)}</b><span>${esc(g.lastTxt)}</span></div><div style="text-align:right"><small style="color:var(--muted)">${g.ts?esc(rel(g.ts)):''}</small>${g.unread?`<div class="ub">${g.unread}</div>`:''}</div></button>`;
+  const items=cs.map(c=>({ts:c.last.ts,h:row(c)})).concat(gact.map(g=>({ts:g.ts,h:grow(g)}))).sort((a,b)=>b.ts-a.ts);
+  setHtml($('#convs'),'convs',rq+(ginv.length?`<div class="rq">Invitations de groupe (${ginv.length})</div>`+ginv.map(grow).join('')+(items.length?'<div class="rq" style="color:var(--muted)">Conversations</div>':''):'')+items.map(x=>x.h).join(''));
+  const tot=cs.reduce((n,c)=>n+c.unread,0)+reqs.length+gl.reduce((n,g)=>n+(g.status==='invited'?1:g.unread),0);
   const nb=document.querySelector('.nb[data-view="msgs"]');
   if(nb){let bd=nb.querySelector('.nbadge');if(tot){if(!bd){bd=document.createElement('span');bd.className='nbadge';nb.appendChild(bd)}bd.textContent=tot>9?'9+':tot}else if(bd)bd.remove()}
   if(chatWith)renderChat();
@@ -1817,6 +1844,7 @@ function subInfo(o){
   return {t:'',c:''};
 }
 async function fetchSeen(o){
+  if(isG(o))return;
   try{const r=await sb.from('presence_seen').select('seen').eq('user_id',o).maybeSingle();
     if(r&&r.data&&r.data.seen){PR.seen[o]=Date.parse(r.data.seen);schedule()}}catch(x){}
 }
@@ -1842,9 +1870,9 @@ function startPresence(){
 }
 function joinTyping(o){
   leaveTyping();
-  const ch=sb.channel('typing-'+[uid,o].sort().join('-'));
+  const ch=sb.channel(isG(o)?'typing-'+o:'typing-'+[uid,o].sort().join('-'));
   ch.on('broadcast',{event:'typing'},p=>{
-    if(p&&p.payload&&p.payload.from===o){PR.typing[o]=Date.now()+3500;schedule();setTimeout(schedule,3700)}
+    if(p&&p.payload&&(isG(o)?(p.payload.from&&p.payload.from!==uid):p.payload.from===o)){PR.typing[isG(o)?p.payload.from:o]=Date.now()+3500;schedule();setTimeout(schedule,3700)}
   });
   ch.subscribe(st=>{PR.tok=(st==='SUBSCRIBED')});
   PR.tch=ch;
@@ -1857,6 +1885,7 @@ function sendTyping(){
 }
 async function markRead(){
   const o=chatWith;
+  if(o&&isG(o))return gMarkRead(o);
   if(D.my.hide_seen||!o||view!=='chat'||document.visibilityState!=='visible'||PR.mark.busy||PR.mark.fail||chatState(o)!=='open')return;
   const un=D.msgs.filter(x=>x.from===o&&x.to===uid&&!x.rd);
   if(!un.length)return;
@@ -1872,7 +1901,7 @@ function quoteHtml(x,fn){
   if(!x.re)return '';
   const q=D.msgs.find(m=>m.id===x.re);
   if(!q)return '<div class="quote gone">Message supprimé</div>';
-  return `<div class="quote" data-act="gotoq" data-id="${esc(q.id)}"><b>${q.from===uid?'Toi':fn}</b><span>${esc(previewOf(q)||'')}</span></div>`;
+  return `<div class="quote" data-act="gotoq" data-id="${esc(q.id)}"><b>${q.from===uid?'Toi':esc(nm(q.from).split(' ')[0])}</b><span>${esc(previewOf(q)||'')}</span></div>`;
 }
 function setReply(id){
   const q=D.msgs.find(m=>m.id===id);if(!q||!chatWith)return;
@@ -1886,7 +1915,7 @@ function clearReply(){replyTo=null;$('#replyBar').classList.remove('on')}
 $('#replyX').addEventListener('click',()=>{if(editing){editing=null;$('#chatIn').value='';growIn();syncComposer()}clearReply()});
 async function doEdit(id,v){
   const x=D.msgs.find(m=>m.id===id);if(!x||x.text===v)return;
-  const r=await sb.rpc('edit_message',{msg_id:id,new_body:v});
+  const r=await sb.rpc(isG(x.to)?'edit_group_message':'edit_message',{msg_id:id,new_body:v});
   if(r.error)throw r.error;
   if(!r.data){toast('Modification impossible : plus de 15 minutes ?');return}
   x.text=v;x.ed=1;schedule();toast('Message modifié');
@@ -1895,7 +1924,7 @@ function msgMenu(id){
   const x=D.msgs.find(m=>m.id===id);if(!x)return;
   const mine=x.from===uid;
   const canEdit=mine&&x.k==='text'&&(Date.now()-x.ts<15*60000);
-  openSheet(`<h2>Message</h2><div class="act-sheet"><button type="button" data-ma="reply" data-id="${esc(id)}">↩ Répondre</button>${x.k==='text'?`<button type="button" data-ma="copy" data-id="${esc(id)}">Copier le texte</button>`:`<button type="button" data-ma="save" data-id="${esc(id)}">${ico('dl')} Enregistrer</button>`}${canEdit?`<button type="button" data-ma="edit" data-id="${esc(id)}">✏ Modifier (15 min)</button>`:''}${mine?`<button type="button" class="danger" data-ma="del" data-id="${esc(id)}">Supprimer pour tout le monde</button>`:''}</div>`);
+  openSheet(`<h2>Message</h2><div class="act-sheet"><button type="button" data-ma="reply" data-id="${esc(id)}">↩ Répondre</button>${x.k==='text'?`<button type="button" data-ma="copy" data-id="${esc(id)}">Copier le texte</button>`:`<button type="button" data-ma="save" data-id="${esc(id)}">${ico('dl')} Enregistrer</button>`}${canEdit?`<button type="button" data-ma="edit" data-id="${esc(id)}">✏ Modifier (15 min)</button>`:''}${(mine||(isG(x.to)&&gIsAdmin(gidOf(x.to))))?`<button type="button" class="danger" data-ma="del" data-id="${esc(id)}">Supprimer pour tout le monde</button>`:''}</div>`);
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-ma]');if(!b)return;
@@ -1911,10 +1940,10 @@ document.addEventListener('click',e=>{
     const i=$('#chatIn');i.value=x.text;growIn();syncComposer();i.focus();
   }
   else if(a==='copy'&&x){closeSheet();try{navigator.clipboard.writeText(x.text).then(()=>toast('Copié'),()=>toast('Copie impossible'))}catch(err){toast('Copie impossible')}}
-  else if(a==='del'&&x&&x.from===uid){
+  else if(a==='del'&&x&&(x.from===uid||(isG(x.to)&&gIsAdmin(gidOf(x.to))))){
     closeSheet();
     guarded('dm'+id,async()=>{
-      const r=await sb.from('messages').delete().eq('id',id).select('id');
+      const r=await sb.from(isG(x.to)?'chat_group_messages':'messages').delete().eq('id',id).select('id');
       if(r.error)throw r.error;
       if(!r.data||!r.data.length){toast('Suppression impossible : le SQL n’a pas été exécuté ?');return}
       D.msgs=D.msgs.filter(m=>m.id!==id);
@@ -1955,20 +1984,21 @@ document.addEventListener('click',e=>{
 })();
 function renderChat(){
   const o=chatWith;if(!o)return;
-  const si=subInfo(o);
-  setHtml($('#chatWho'),'chatwho',`<button class="plink" data-act="profile" data-u="${esc(o)}">${av(o,38)}<div class="who"><b>${nameHtml(o)}</b>${si.t?`<span class="sub ${si.c}">${si.c==='on'?'<i class="dot"></i>':''}${esc(si.t)}</span>`:''}</div></button>`);
-  const list=D.msgs.filter(x=>(x.from===o&&x.to===uid)||(x.from===uid&&x.to===o));
-  const st=chatState(o);const fn=esc(nm(o).split(' ')[0]);
+  const G=isG(o);const si=G?gSub(o):subInfo(o);
+  if(G)setHtml($('#chatWho'),'chatwho',gHeadHtml(o,si));else setHtml($('#chatWho'),'chatwho',`<button class="plink" data-act="profile" data-u="${esc(o)}">${av(o,38)}<div class="who"><b>${nameHtml(o)}</b>${si.t?`<span class="sub ${si.c}">${si.c==='on'?'<i class="dot"></i>':''}${esc(si.t)}</span>`:''}</div></button>`);
+  const list=G?D.msgs.filter(x=>x.to===o):D.msgs.filter(x=>(x.from===o&&x.to===uid)||(x.from===uid&&x.to===o));
+  const st=chatState(o);const fn=G?'':esc(nm(o).split(' ')[0]);
   const NOTE={new:`Ton premier message sera envoyé comme demande. ${fn} devra l’accepter avant que vous puissiez discuter. Envoie d’abord un message texte.`,
     waiting:`Demande envoyée. Tu pourras continuer à écrire quand ${fn} aura accepté.`,
     incoming:`${fn} veut discuter avec toi. Accepte pour pouvoir répondre, ou refuse : cette personne ne pourra plus t’écrire.`,
     refused:`${fn} n’a pas accepté ta demande de message.`,
-    declined:`Tu as refusé cette demande.`};
+    declined:`Tu as refusé cette demande.`,ginvite:`Tu es invité dans ce groupe. Accepte pour écrire et voir les messages envoyés à partir de ton arrivée.`};
   const nt=$('#chatNote');nt.hidden=!NOTE[st];nt.innerHTML=NOTE[st]||'';
   const bar=$('#chatBar');
   if(st==='incoming')bar.querySelector('#chatBarIn').innerHTML='<button class="btn ghost" data-act="declinechat">Refuser</button><button class="btn" data-act="acceptchat" style="flex:1">Accepter</button>';
   else if(st==='declined')bar.querySelector('#chatBarIn').innerHTML='<p>Tu as refusé.</p><button class="btn" data-act="acceptchat">Accepter finalement</button>';
-  bar.classList.toggle('on',st==='incoming'||st==='declined');
+  else if(st==='ginvite')bar.querySelector('#chatBarIn').innerHTML='<button class="btn ghost" data-act="gdecline">Refuser</button><button class="btn" data-act="gaccept" style="flex:1">Accepter</button>';
+  bar.classList.toggle('on',st==='incoming'||st==='declined'||st==='ginvite');
   document.body.classList.toggle('nocomp',st!=='open'&&st!=='new');
   $('#chatEmpty').hidden=list.length>0||st!=='open';
   const box=$('#chatList');const have=new Set([...box.children].map(c=>c.dataset.k));
@@ -1985,7 +2015,7 @@ function renderChat(){
     }
     const el=document.createElement('div');el.dataset.k=x.id;el.className='msg '+(x.from===uid?'me':'them');
     el._sig=x.text+'|'+x.ed;
-    el.innerHTML=`<div class="bub">${quoteHtml(x,fn)}${msgBody(x)}</div><span class="mt">${esc(hm(x.ts))}${x.ed&&x.from!==uid?' · modifié':''}</span>${x.k!=='text'?`<button type="button" class="mmore" data-act="msgmenu" data-id="${esc(x.id)}" aria-label="Options">⋯</button>`:''}`;
+    el.innerHTML=`${G&&x.from!==uid?`<span class="gsn" data-act="profile" data-u="${esc(x.from)}">${esc(nm(x.from))}</span>`:''}<div class="bub">${quoteHtml(x,fn)}${msgBody(x)}</div><span class="mt">${esc(hm(x.ts))}${x.ed&&x.from!==uid?' · modifié':''}</span>${x.k!=='text'?`<button type="button" class="mmore" data-act="msgmenu" data-id="${esc(x.id)}" aria-label="Options">⋯</button>`:''}`;
     box.appendChild(el);added=true;
     if(x.from===o)PR.typing[o]=0;
     if(x.path)hydrate(el).then(()=>{if(view==='chat')scrollTo({top:document.body.scrollHeight})});
@@ -1994,12 +2024,12 @@ function renderChat(){
   const meEls=[...box.querySelectorAll('.msg.me')],lastMe=meEls[meEls.length-1];
   meEls.forEach(el=>{
     const x=byk.get(el.dataset.k),mt=el.querySelector('.mt');if(!x||!mt)return;
-    const t=hm(x.ts)+(x.ed?' · modifié':'')+(el===lastMe?(x.rd?' · Vu ✓✓':' · Envoyé'):'');
+    const t=hm(x.ts)+(x.ed?' · modifié':'')+(el===lastMe?(G?gSeen(o,x):(x.rd?' · Vu ✓✓':' · Envoyé')):'');
     if(mt.textContent!==t)mt.textContent=t;
   });
   if(view==='chat')markRead();
   {const ids=new Set(list.map(x=>x.id));[...box.children].forEach(c=>{if(c.dataset.k&&!ids.has(c.dataset.k))c.remove()})}
-  const lastIn=list.filter(x=>x.to===uid).reduce((m,x)=>Math.max(m,x.ts),0);
+  const lastIn=list.filter(x=>G?x.from!==uid:x.to===uid).reduce((m,x)=>Math.max(m,x.ts),0);
   if(lastIn>(reads[o]||0)){reads[o]=Date.now();saveReads()}
   if(added&&view==='chat')requestAnimationFrame(()=>scrollTo({top:document.body.scrollHeight}));
 }
@@ -2009,7 +2039,7 @@ function openChat(u){
   clearReply();chatWith=u;go('chat');reads[u]=Date.now();saveReads();joinTyping(u);fetchSeen(u);renderChat();
 }
 function peopleSheet(){
-  openSheet(`<h2>Nouveau message</h2><input class="search" id="psearch" placeholder="Chercher une personne" aria-label="Chercher une personne" autocomplete="off"><div id="plist"></div>`);
+  openSheet(`<h2>Nouveau message</h2><button class="btn ghost" data-act="newgroup" style="width:100%;margin-bottom:8px">Créer un groupe</button><input class="search" id="psearch" placeholder="Chercher une personne" aria-label="Chercher une personne" autocomplete="off"><div id="plist"></div>`);
   const draw=()=>{
     const q=($('#psearch').value||'').trim().toLowerCase();
     const list=Object.keys(D.profiles).filter(u=>u!==uid&&(!q||D.profiles[u].toLowerCase().includes(q))).sort((a,b)=>D.profiles[a].localeCompare(D.profiles[b])).slice(0,50);
@@ -2019,6 +2049,11 @@ function peopleSheet(){
 }
 async function sendMsg(extra){
   if(!chatWith)return;
+  if(isG(chatWith)){
+    const row=Object.assign({group_id:gidOf(chatWith)},extra);if(replyTo)row.reply_to=replyTo;
+    const r=await sb.from('chat_group_messages').insert(row);if(r.error)throw r.error;
+    clearReply();loadGroupMsgs();return;
+  }
   const st=chatState(chatWith);
   if(st==='waiting'||st==='refused'){toast(st==='waiting'?'Attends que cette personne accepte ta demande':'Cette personne a refusé ta demande de message');return}
   if(st==='new'&&extra.kind!=='text'){toast('Envoie d’abord un message texte comme demande');return}
@@ -2061,7 +2096,7 @@ function sendFile(f){
     toast('Envoi en cours…');
     let body=f,ex=ext,ct=t||AUDMIME[ext]||'application/octet-stream';
     if(kind==='photo'&&f.size>200000&&!/gif|svg/i.test(ct)){const sh=await shrink(f,1600,.82);if(sh&&sh!==f&&sh.size<f.size){body=sh;ex='jpg';ct='image/jpeg'}}
-    const path=uid+'/'+to+'/'+Date.now()+'_'+rnd()+'.'+ex;
+    const path=uid+'/'+(isG(to)?'g_'+gidOf(to):to)+'/'+Date.now()+'_'+rnd()+'.'+ex;
     const up=await sb.storage.from('chat').upload(path,body,{contentType:ct,upsert:false});
     if(up.error)throw up.error;
     await sendMsg({kind,media_path:path,body:kind==='file'?(f.name||'Document').slice(0,200):null});
@@ -2645,14 +2680,156 @@ async function exportData(){
   setTimeout(()=>URL.revokeObjectURL(u),30000);
   toast('Fichier téléchargé : nuvalk-mes-donnees.json');
 }
+/* ---------- groupes ---------- */
+let GSEL=new Set();
+function gav(g,sz){
+  const st=`width:${sz}px;height:${sz}px;`;
+  if(g&&g.avatar)return `<img class="av" alt="" src="${esc(postUrl(g.avatar))}" style="${st}object-fit:cover">`;
+  return `<div class="av" style="${st}background:${hue(g?g.id:'g')}">${esc(((g&&g.name)||'G')[0].toUpperCase())}</div>`;
+}
+function gIsAdmin(gid){return (D.gmem[gid]||[]).some(m=>m.uid===uid&&m.role==='admin'&&m.status==='active')}
+async function loadGroups(){
+  try{
+    const a=await sb.from('chat_groups').select('id,name,avatar_path,created_by,created_at').limit(500);
+    if(a.error)return;
+    const b=await sb.from('chat_group_members').select('group_id,user_id,role,status,invited_by,joined_at').limit(5000);
+    if(b.error)return;
+    const c=await sb.from('chat_group_reads').select('group_id,user_id,last_read').limit(5000);
+    const g={};(a.data||[]).forEach(x=>{g[x.id]={id:x.id,name:x.name,avatar:x.avatar_path||'',by:x.created_by,ts:Date.parse(x.created_at)}});
+    const m={};(b.data||[]).forEach(x=>{(m[x.group_id]=m[x.group_id]||[]).push({uid:x.user_id,role:x.role,status:x.status,by:x.invited_by,joined:x.joined_at?Date.parse(x.joined_at):0})});
+    const r={};if(c&&c.data)c.data.forEach(x=>{(r[x.group_id]=r[x.group_id]||{})[x.user_id]=Date.parse(x.last_read)});
+    D.groups=g;D.gmem=m;D.gread=r;needProfiles();schedule();
+  }catch(e){}
+}
+async function loadGroupMsgs(){
+  try{
+    const r=await sb.from('chat_group_messages').select('id,sender,group_id,kind,body,media_path,created_at,reply_to,edited_at').order('created_at',{ascending:true}).limit(1500);
+    if(r.error)return;
+    D.gmsgs=r.data.map(x=>({id:String(x.id),from:x.sender,to:'g:'+x.group_id,k:x.kind,text:x.body||'',path:x.media_path||'',ts:Date.parse(x.created_at),rd:0,re:x.reply_to||'',ed:x.edited_at?1:0}));
+    D.msgs=(D.dm||[]).concat(D.gmsgs);needProfiles();schedule();
+  }catch(e){}
+}
+function subscribeGroups(){
+  try{
+    const rG=debounced(()=>{loadGroups();loadGroupMsgs()},200);
+    const ch=sb.channel('nuvalk-groups');
+    ['chat_group_messages','chat_group_members','chat_groups','chat_group_reads'].forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t},()=>rG()));
+    ch.subscribe();
+  }catch(e){}
+}
+function groupRows(){
+  return Object.values(D.groups).map(g=>{
+    const me=(D.gmem[g.id]||[]).find(m=>m.uid===uid);if(!me)return null;
+    const ms=D.msgs.filter(x=>x.to==='g:'+g.id),last=ms[ms.length-1],rd=reads['g:'+g.id]||0;
+    const unread=ms.filter(x=>x.from!==uid&&x.ts>rd).length;
+    return {id:g.id,name:g.name,avatar:g.avatar,status:me.status,ts:last?last.ts:(g.ts||0),unread,
+      lastTxt:last?((last.from===uid?'Toi : ':nm(last.from).split(' ')[0]+' : ')+previewOf(last)):(me.status==='invited'?'Invitation de '+nm(me.by):'Groupe créé')};
+  }).filter(Boolean);
+}
+function gSub(o){
+  const gid=gidOf(o),mem=(D.gmem[gid]||[]).filter(m=>m.status==='active');
+  const ty=mem.filter(m=>m.uid!==uid&&PR.typing[m.uid]>Date.now());
+  if(ty.length)return {t:ty.length===1?nm(ty[0].uid).split(' ')[0]+' écrit…':ty.length+' personnes écrivent…',c:'typ'};
+  return {t:mem.length+' membre'+(mem.length>1?'s':''),c:''};
+}
+function gHeadHtml(o,si){
+  const g=D.groups[gidOf(o)]||{id:gidOf(o),name:'Groupe'};
+  return `<button class="plink" data-act="ginfo" data-g="${esc(g.id)}">${gav(g,38)}<div class="who"><b>${esc(g.name)}</b>${si.t?`<span class="sub ${si.c}">${esc(si.t)}</span>`:''}</div></button>`;
+}
+function gSeen(o,x){
+  const gid=gidOf(o),rd=D.gread[gid]||{};
+  const n=Object.keys(rd).filter(u=>u!==uid&&rd[u]>=x.ts).length;
+  return n?' · Vu par '+n:' · Envoyé';
+}
+async function gMarkRead(o){
+  if(D.my.hide_seen||view!=='chat'||document.visibilityState!=='visible'||PR.mark.busy)return;
+  const gid=gidOf(o);
+  const last=D.msgs.filter(x=>x.to===o&&x.from!==uid).reduce((m,x)=>Math.max(m,x.ts),0);
+  const mine=(D.gread[gid]||{})[uid]||0;
+  if(!last||last<=mine)return;
+  PR.mark.busy=true;
+  try{const r=await sb.rpc('group_mark_read',{gid});if(r&&!r.error)(D.gread[gid]=D.gread[gid]||{})[uid]=Date.now()}catch(e){}
+  PR.mark.busy=false;
+}
+function pickerRows(exclude,q){
+  q=(q||'').trim().toLowerCase();
+  return Object.keys(D.profiles).filter(u=>u!==uid&&!exclude.has(u)&&!D.blocked.has(u)&&(!q||D.profiles[u].toLowerCase().includes(q)))
+    .sort((a,b)=>D.profiles[a].localeCompare(D.profiles[b])).slice(0,60)
+    .map(u=>`<button type="button" class="conv ${GSEL.has(u)?'sel':''}" data-act="gpick" data-u="${esc(u)}" style="margin-top:8px">${av(u,40)}<div class="who"><b>${esc(D.profiles[u])}</b></div></button>`).join('')||'<div class="empty" style="margin-top:10px">Personne ne correspond.</div>';
+}
+function wirePicker(exclude){
+  const draw=()=>{$('#gList').innerHTML=pickerRows(exclude,$('#gSearch').value)};
+  $('#gSearch').addEventListener('input',draw);draw();
+}
+function newGroupSheet(){
+  GSEL=new Set();
+  swapSheet(`<h2>Nouveau groupe</h2><input class="search" id="gName" maxlength="40" placeholder="Nom du groupe" aria-label="Nom du groupe" autocomplete="off"><p class="hint" style="margin:8px 0 0">Choisis les personnes à inviter. Elles devront accepter avant d’entrer (100 personnes au maximum).</p><input class="search" id="gSearch" placeholder="Chercher une personne" aria-label="Chercher une personne" autocomplete="off" style="margin-top:8px"><div class="gpl" id="gList"></div><p class="hint" id="gCount" style="margin:8px 0 0">0 choisie</p><button class="btn" data-act="gcreate" style="width:100%;margin-top:6px">Créer le groupe</button>`);
+  wirePicker(new Set());
+}
+async function createGroup(){
+  const name=($('#gName').value||'').trim();
+  if(!name){toast('Donne un nom au groupe');return}
+  const r=await sb.rpc('create_group',{p_name:name,p_members:[...GSEL]});
+  if(r.error)throw r.error;
+  await Promise.all([loadGroups(),loadGroupMsgs()]);
+  closeSheet();openChat('g:'+r.data);toast('Groupe créé');
+}
+function groupInfoHtml(gid){
+  const g=D.groups[gid];
+  if(!g)return '<h2>Groupe</h2><div class="empty">Groupe introuvable.</div>';
+  const mem=D.gmem[gid]||[],adm=gIsAdmin(gid);
+  const act=mem.filter(m=>m.status==='active').sort((a,b)=>(b.role==='admin')-(a.role==='admin')||a.joined-b.joined),inv=mem.filter(m=>m.status==='invited');
+  const row=m=>`<div class="arow">${av(m.uid,40)}<button type="button" class="who" data-act="profile" data-u="${esc(m.uid)}" style="text-align:left;background:none;border:0;color:inherit;font:inherit;padding:0"><b>${esc(nm(m.uid)+(m.uid===uid?' (toi)':''))}</b><span>${m.status==='invited'?'Invité':m.role==='admin'?'Administrateur':'Membre'}</span></button>${adm&&m.uid!==uid?`<button class="btn ghost" data-act="gmem" data-g="${esc(gid)}" data-u="${esc(m.uid)}">Gérer</button>`:''}</div>`;
+  return `<div style="display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:8px">${gav(g,84)}<h2 style="margin:0">${esc(g.name)}</h2><small style="color:var(--muted)">${act.length} membre${act.length>1?'s':''}${inv.length?' · '+inv.length+' invité'+(inv.length>1?'s':''):''}</small></div>
+  <div class="act-sheet">${adm?`<button type="button" data-act="gaddsheet" data-g="${esc(gid)}">Ajouter des membres</button><button type="button" data-act="gedit" data-g="${esc(gid)}">Modifier le nom ou la photo</button>`:''}</div>
+  <div class="sect">Membres</div>${act.map(row).join('')}${inv.length?'<div class="sect">Invités</div>'+inv.map(row).join(''):''}
+  <div class="act-sheet" style="margin-top:12px"><button type="button" class="danger" data-act="gleave" data-g="${esc(gid)}">Quitter le groupe</button>${adm?`<button type="button" class="danger" data-act="gdel" data-g="${esc(gid)}">Supprimer le groupe</button>`:''}</div>`;
+}
+function groupSheet(gid){swapSheet(groupInfoHtml(gid))}
+function gMemSheet(gid,u){
+  const m=(D.gmem[gid]||[]).find(x=>x.uid===u);if(!m)return;
+  swapSheet(`<h2>${esc(nm(u))}</h2><div class="act-sheet">${m.status==='active'?`<button type="button" data-act="gmkadm" data-g="${esc(gid)}" data-u="${esc(u)}" data-v="${m.role==='admin'?'0':'1'}">${m.role==='admin'?'Retirer le rôle d’administrateur':'Nommer administrateur'}</button>`:''}<button type="button" class="danger" data-act="grm" data-g="${esc(gid)}" data-u="${esc(u)}">Retirer du groupe</button><button type="button" data-act="ginfo" data-g="${esc(gid)}">Retour</button></div>`);
+}
+function addMembersSheet(gid){
+  GSEL=new Set();
+  const ex=new Set((D.gmem[gid]||[]).map(m=>m.uid));
+  swapSheet(`<h2>Ajouter des membres</h2><input class="search" id="gSearch" placeholder="Chercher une personne" aria-label="Chercher une personne" autocomplete="off"><div class="gpl" id="gList"></div><p class="hint" id="gCount" style="margin:8px 0 0">0 choisie</p><button class="btn" data-act="gaddgo" data-g="${esc(gid)}" style="width:100%;margin-top:6px">Inviter</button>`);
+  wirePicker(ex);
+}
+async function addMembers(gid){
+  if(!GSEL.size){toast('Choisis au moins une personne');return}
+  const r=await sb.rpc('invite_to_group',{gid,p_members:[...GSEL]});
+  if(r.error)throw r.error;
+  await loadGroups();swapSheet(groupInfoHtml(gid));toast('Invitations envoyées');
+}
+function editGroupSheet(gid){
+  const g=D.groups[gid];if(!g)return;
+  swapSheet(`<h2>Modifier le groupe</h2><input class="search" id="gnName" maxlength="40" value="${esc(g.name)}" aria-label="Nom du groupe"><button class="btn" data-act="gsave" data-g="${esc(gid)}" style="width:100%;margin-top:8px">Enregistrer le nom</button><button class="btn ghost" data-act="gphoto" data-g="${esc(gid)}" style="width:100%;margin-top:8px">Changer la photo</button><button class="btn ghost" data-act="ginfo" data-g="${esc(gid)}" style="width:100%;margin-top:8px">Retour</button>`);
+}
+function pickGroupPhoto(gid){
+  const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.style.display='none';
+  inp.addEventListener('change',()=>{const f=inp.files[0];inp.remove();if(!f)return;
+    guarded('gph',async()=>{
+      toast('Envoi de la photo…');
+      const blob=await squareAvatar(f);if(!blob)throw new Error('image illisible');
+      const path=uid+'/gavatar_'+Date.now()+'.jpg';
+      const up=await sb.storage.from('posts').upload(path,blob,{contentType:'image/jpeg',upsert:false});
+      if(up.error)throw up.error;
+      const r=await sb.rpc('update_group',{gid,p_name:null,p_avatar:path});if(r.error)throw r.error;
+      await loadGroups();swapSheet(groupInfoHtml(gid));toast('Photo du groupe mise à jour');
+    });
+  });
+  document.body.appendChild(inp);inp.click();
+}
 async function start(user){
   if(started)return;started=true;
   uid=user.id;
   $('#auth').hidden=true;$('#app').hidden=false;
   go('feed');renderAll();
   await loadPrivacy();
-  await Promise.all([loadProfiles(),loadPosts(),loadLikes(),loadComments(),loadFollows(),loadMsgs(),loadChats(),loadProgress(),loadStories(),loadNotifs()]);
-  subscribe();startPresence();schedule();loadVStats();
+  await Promise.all([loadProfiles(),loadPosts(),loadLikes(),loadComments(),loadFollows(),loadMsgs(),loadChats(),loadProgress(),loadStories(),loadNotifs(),loadGroups()]);
+  await loadGroupMsgs();
+  subscribe();subscribeGroups();startPresence();schedule();loadVStats();
   if('Notification' in window&&Notification.permission==='granted')enablePush(false);
   setInterval(()=>{if(document.visibilityState==='visible'){schedule();loadVStats()}},60000);
 }
