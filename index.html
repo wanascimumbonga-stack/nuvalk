@@ -503,6 +503,18 @@ textarea.search{min-height:70px;resize:vertical}
 .imemo button.sel{outline:3px solid var(--accent)}
 .imsel{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--line);border-radius:14px}
 textarea.search{resize:vertical;min-height:90px;font:inherit}
+.adtag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.02em;padding:1px 7px;border-radius:99px;background:var(--surface2);color:var(--muted);border:1px solid var(--line);margin-left:6px;vertical-align:middle}
+.who>.adtag,.vinfo>.adtag{display:table;margin:2px 0 0}
+.adlogo{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--surface2);font-size:20px}
+.adcard .adm img,.adcard .adm video{width:100%;max-height:520px;object-fit:cover;display:block;border-radius:14px}
+.adcta{width:100%}
+.adtile{position:relative}
+.adtile .adtag{position:absolute;left:6px;top:6px;margin:0;background:rgba(0,0,0,.65);color:#fff;border-color:transparent}
+.adtile img,.adtile video{width:100%;height:100%;object-fit:cover;display:block}
+.payb{padding:12px;border:1px dashed var(--line);border-radius:14px;display:flex;flex-direction:column;gap:4px;background:var(--surface2)}
+.arow.col{flex-direction:column;align-items:stretch;gap:8px}
+.abtns{display:flex;gap:6px;flex-wrap:wrap}
+.abtns .btn{padding:8px 14px}
 </style>
 </head>
 <body>
@@ -598,6 +610,7 @@ textarea.search{resize:vertical;min-height:90px;font:inherit}
       <div class="card" id="installCard" hidden style="margin:10px 0"><h2>Installer Nuvalk</h2><p id="installTxt" style="margin:0;color:var(--muted)"></p><button class="btn" id="installBtn" data-act="install" hidden>Installer l'application</button></div>
       <div class="row" style="justify-content:center;margin:10px 0"><button class="btn ghost" data-act="logout">Se déconnecter</button></div>
       <div class="row" style="justify-content:center;margin:6px 0"><button class="btn ghost" data-act="privsheet">Confidentialité et sécurité</button></div>
+      <div class="row" style="justify-content:center;margin:6px 0"><button class="btn ghost" data-act="adhub" id="adHubBtn" hidden>Publicité et mise en avant</button></div>
       <div class="row" style="justify-content:center;margin:6px 0;flex-wrap:wrap"><button class="btn ghost" id="themeBtn" data-act="theme"></button><button class="btn ghost" data-act="terms">Conditions et confidentialité</button></div>
       <div class="row" style="justify-content:center;margin:2px 0 6px"><button class="linkb" id="delAcctBtn" data-act="delacctsheet">Supprimer mon compte</button></div>
       <div class="sect">Mes publications</div>
@@ -718,7 +731,7 @@ const AUDMIME={m4a:'audio/mp4','3gp':'audio/3gpp',amr:'audio/amr',aac:'audio/aac
 
 /* ---------- état ---------- */
 let uid=null,view='feed',chatWith=null,openSheetFor=null;
-const D={cl:{},notifs:[],notifOk:false,badges:{},avatars:{},stories:[],profiles:{},posts:[],likes:{},comments:{},follows:new Set(),msgs:[],chats:{},chatsOk:false,my:{is_private:false,who_msg:'all',hide_online:false,hide_seen:false},priv:new Set(),blocked:new Set(),fpend:new Set(),groups:{},gmem:{},gread:{},gmsgs:[],dm:[],albums:{},amem:{},aitems:{},music:[]};
+const D={cl:{},notifs:[],notifOk:false,badges:{},avatars:{},stories:[],profiles:{},posts:[],likes:{},comments:{},follows:new Set(),msgs:[],chats:{},chatsOk:false,my:{is_private:false,who_msg:'all',hide_online:false,hide_seen:false},priv:new Set(),blocked:new Set(),fpend:new Set(),groups:{},gmem:{},gread:{},gmsgs:[],dm:[],albums:{},amem:{},aitems:{},music:[],cfg:{},ads:[],boosted:[],myAds:[],myBoosts:[]};
 const L={posts:false,err:''};
 const S={xp:0,coins:50,streak:0,last:'',loaded:false};
 let reads={};
@@ -980,7 +993,7 @@ function likeBtn(p,cls){
 function pSlots(p){
   const f=D.follows.has(uid+'>'+p.uid),cm=(D.comments[p.id]||[]).length,mine=p.uid===uid;
   return {
-    h:`<div class="post-h"><button class="plink" data-act="profile" data-u="${esc(p.uid)}">${av(p.uid)}<div class="who"><b>${nameHtml(p.uid)}${collabTag(p)}</b><span>${titleOf(p.uid)?esc(titleOf(p.uid))+' · ':''}${esc(rel(p.ts))}${collabState(p)}</span></div></button>${mine?`<button class="follow on" data-act="delpost" data-id="${esc(p.id)}">Supprimer</button>`:`<button class="follow ${f?'on':''}" data-act="follow" data-u="${esc(p.uid)}">${f?'Abonné':"S'abonner"}</button><button class="follow" data-act="pmore" data-id="${esc(p.id)}" data-u="${esc(p.uid)}" aria-label="Plus d’options" style="padding:6px 10px">⋯</button>`}</div>`,
+    h:`<div class="post-h"><button class="plink" data-act="profile" data-u="${esc(p.uid)}">${av(p.uid)}<div class="who"><b>${nameHtml(p.uid)}${collabTag(p)}</b>${boostTag(p)}<span>${titleOf(p.uid)?esc(titleOf(p.uid))+' · ':''}${esc(rel(p.ts))}${collabState(p)}</span></div></button>${mine?`<button class="follow on" data-act="delpost" data-id="${esc(p.id)}">Supprimer</button>`:`<button class="follow ${f?'on':''}" data-act="follow" data-u="${esc(p.uid)}">${f?'Abonné':"S'abonner"}</button><button class="follow" data-act="pmore" data-id="${esc(p.id)}" data-u="${esc(p.uid)}" aria-label="Plus d’options" style="padding:6px 10px">⋯</button>`}</div>`,
     m:mediaHtml(p),
     c:(mine&&p.co&&p.cs!=='accepted'?`<p class="cap">${p.cs==='declined'?esc(nm(p.co).split(' ')[0])+' a refusé.':'En attente de '+esc(nm(p.co).split(' ')[0])+'.'} Personne d’autre ne voit cette publication. <button type="button" class="linkb" data-act="cosolo" data-id="${esc(p.id)}">La publier seul(e)</button></p>`:'')+(p.t!=='text'&&p.text?`<p class="cap">${tagify(p.text)}</p>`:'')+(p.t==='video'?`<p class="vcount">${vcTxt(p)}</p>`:''),
     a:`<div class="acts">${likeBtn(p,'act')}<button class="act" data-act="comment" data-id="${esc(p.id)}" aria-label="Commenter">${ico('chat')}<span>${cm}</span></button><button class="act" data-act="share" data-id="${esc(p.id)}" aria-label="Partager">${ico('share')}</button>${p.path&&p.t!=='text'&&!String(p.path).includes('|')?`<button class="act" data-act="dl" data-id="${esc(p.id)}" aria-label="Télécharger">${ico('dl')}</button>`:''}</div>`
@@ -990,7 +1003,7 @@ function vSlots(p){
   const f=D.follows.has(uid+'>'+p.uid),cm=(D.comments[p.id]||[]).length;
   return {
     m:p.path?`<video src="${esc(postUrl(p.path))}" loop muted playsinline preload="metadata"></video>`:'',
-    i:`<b data-act="profile" data-u="${esc(p.uid)}">${nameHtml(p.uid)}${collabTag(p)}</b><p>${tagify(p.text||'')}</p><small>${esc(rel(p.ts))}</small><small class="vc">${vcTxt(p)}</small>`,
+    i:`<b data-act="profile" data-u="${esc(p.uid)}">${nameHtml(p.uid)}${collabTag(p)}</b>${boostTag(p)}<p>${tagify(p.text||'')}</p><small>${esc(rel(p.ts))}</small><small class="vc">${vcTxt(p)}</small>`,
     r:`${p.uid===uid?'':`<button class="vbtn" data-act="follow" data-u="${esc(p.uid)}" aria-label="S'abonner">${av(p.uid,34)}<span>${f?'Abonné':'Suivre'}</span></button>`}${likeBtn(p,'vbtn').replace('<svg class="ico"','<svg class="ico" style="fill:currentColor"')}<button class="vbtn" data-act="comment" data-id="${esc(p.id)}" aria-label="Commenter">${ico('chat')}<span>${cm}</span></button><button class="vbtn" data-act="share" data-id="${esc(p.id)}" aria-label="Partager">${ico('share')}<span>Partager</span></button><button class="vbtn" data-act="dl" data-id="${esc(p.id)}" aria-label="Télécharger">${ico('dl')}</button>`
   };
 }
@@ -1014,8 +1027,9 @@ function reconcile(box,items,kind){
         el.className='post';el.dataset.post=p.id;
         el.innerHTML='<div data-slot="h"></div><div data-slot="m"></div><div data-slot="c"></div><div data-slot="a"></div>';
       }
+      if(p.ad){el.dataset.ad=p.ad.id;el.classList.add(kind==='v'?'adv':'adcard')}
     }else old.delete(p.id);
-    const sl=kind==='v'?vSlots(p):pSlots(p);
+    const sl=p.ad?(kind==='v'?adVSlots(p.ad):adPSlots(p.ad)):(kind==='v'?vSlots(p):pSlots(p));
     for(const k in sl){if(el._c[k]!==sl[k]){el.querySelector('[data-slot="'+k+'"]').innerHTML=sl[k];el._c[k]=sl[k]}}
     const ref=prev?prev.nextSibling:box.firstChild;
     if(el!==ref)box.insertBefore(el,ref);
@@ -1051,11 +1065,11 @@ function renderAll(){
   if(typeof lbRefresh==='function')lbRefresh();
   const posts=D.posts.filter(visP),vids=posts.filter(p=>p.t==='video'),phs=posts.filter(p=>p.t==='photo'&&p.path),mine=posts.filter(p=>ownP(p,uid));
   const fe=$('#feedEmpty');fe.hidden=posts.length>0;fe.textContent=emptyText();
-  reconcile($('#feed'),posts,'p');
+  reconcile($('#feed'),withAds(posts,'p'),'p');
   const ve=$('#vEmpty');ve.hidden=vids.length>0;ve.textContent=emptyText();$('#vfeed').hidden=!vids.length;
-  reconcile($('#vfeed'),vids,'v');
+  reconcile($('#vfeed'),withAds(vids,'v'),'v');
   const ge=$('#gEmpty');ge.hidden=phs.length>0;ge.textContent=emptyText();
-  setHtml($('#grid'),'grid',phs.map(p=>{const l=likeInfo(p.id);return `<button class="tile" data-act="photo" data-id="${esc(p.id)}" data-i="0" aria-label="Ouvrir la photo de ${esc(nm(p.uid))}"><img loading="lazy" src="${esc(postUrl(p.path))}" alt="Photo de ${esc(nm(p.uid))}"><span class="tav" data-act="profile" data-u="${esc(p.uid)}" role="link" aria-label="Voir le profil de ${esc(nm(p.uid))}">${av(p.uid,30)}</span><span class="heart">${l.react||'♥'} ${fmt(l.n)}</span>${String(p.path).includes('|')?`<span class="heart" style="left:8px;right:auto">${String(p.path).split('|').length} photos</span>`:''}</button>`}).join(''));
+  setHtml($('#grid'),'grid',gridAds(phs.map(p=>{const l=likeInfo(p.id);return `<button class="tile" data-act="photo" data-id="${esc(p.id)}" data-i="0" aria-label="Ouvrir la photo de ${esc(nm(p.uid))}"><img loading="lazy" src="${esc(postUrl(p.path))}" alt="Photo de ${esc(nm(p.uid))}"><span class="tav" data-act="profile" data-u="${esc(p.uid)}" role="link" aria-label="Voir le profil de ${esc(nm(p.uid))}">${av(p.uid,30)}</span><span class="heart">${l.react||'♥'} ${fmt(l.n)}</span>${String(p.path).includes('|')?`<span class="heart" style="left:8px;right:auto">${String(p.path).split('|').length} photos</span>`:''}</button>`})));
   const fol=[...D.follows].filter(k=>k.startsWith(uid+'>')).length,fans=[...D.follows].filter(k=>k.endsWith('>'+uid)).length;
   const lvl=Math.floor(S.xp/LV)+1;
   const myPh=mine.filter(p=>p.t==='photo'&&p.path),myVd=mine.filter(p=>p.t==='video'&&p.path);
@@ -1072,6 +1086,8 @@ function renderAll(){
   if(view==='user'&&profUser)renderUser();
   const da=$('#delAcctBtn');if(da)da.hidden=D.badges[uid]==='founder';
   renderMsgs();renderStories();renderInstall();renderBell();
+  {const ah=$('#adHubBtn');if(ah)ah.hidden=!(adsOn()||isFounderU())}
+  adScan();
 }
 let rq=0;function schedule(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;if(uid)renderAll()})}
 
@@ -1179,6 +1195,7 @@ function termsSheet(){
   <h3>Groupes</h3><p>Tu dois accepter une invitation avant d’entrer dans un groupe. Les membres d’un groupe voient les messages envoyés à partir de leur arrivée. Un groupe compte 100 personnes au maximum. Les administrateurs peuvent retirer des membres et supprimer des messages.</p>
   <h3>Publications à deux et albums partagés</h3><p>Une publication à deux apparaît sur le profil des deux personnes quand la seconde accepte. Un album partagé est visible par ses membres, qui ont tous accepté l’invitation. Chacun reste responsable de ce qu’il ajoute.</p>
   <h3>Musiques</h3><p>Les musiques proposées par Nuvalk sont créées par Nuvalk, libres de droits ou utilisées avec l’autorisation de leurs auteurs.</p>
+  <h3>Publicité et mise en avant</h3><p>Les publicités sont toujours marquées « Sponsorisé ». Elles sont payées à l’avance et le fondateur peut refuser ou retirer une publicité qui ne respecte pas ces règles, sans remboursement si elle est trompeuse, illégale ou dangereuse. Tu peux masquer ou signaler toute publicité.</p>
   <h3>Ce qui est interdit</h3><p>• Toute image ou vidéo sexuelle impliquant un mineur : tolérance zéro, compte supprimé immédiatement.<br>• La pornographie et la nudité.<br>• La violence, les menaces, le terrorisme et l’appel à la haine.<br>• Le harcèlement, l’intimidation et la diffusion d’informations privées sur quelqu’un.<br>• Les arnaques, la fraude et l’usurpation d’identité.<br>• La vente ou la promotion de produits illégaux (drogues, armes…).<br>• Les contenus que tu n’as pas le droit de partager (musiques, films ou photos piratés).<br>• Le spam et les faux comptes.</p>
   <h3>Signaler et bloquer</h3><p>Sur chaque publication, commentaire, profil et discussion, tu peux signaler un contenu ou bloquer une personne. Une personne bloquée ne peut plus te voir, te suivre ni t’écrire.</p>
   <h3>Sanctions</h3><p>Le fondateur peut supprimer un contenu, suspendre ou supprimer un compte qui ne respecte pas ces règles, sans préavis si c’est grave. Les contenus gravement illégaux peuvent être conservés et transmis aux autorités compétentes, comme la loi l’exige.</p>
@@ -1203,7 +1220,8 @@ async function loadAdmin(){
     throw e;
   }
   let rr=[];try{const q=await sb.rpc('admin_reports');if(!q.error&&Array.isArray(q.data))rr=q.data}catch(x){}
-  AD={s:a.data,u:b.data||[],p:c.data||[],r:rr};renderAdmin();
+  let mm=null;try{const q=await sb.rpc('admin_ads');if(!q.error&&q.data)mm=q.data}catch(x){}
+  AD={s:a.data,u:b.data||[],p:c.data||[],r:rr,m:mm};renderAdmin();
 }
 function barsHtml(arr,label){
   const mx=Math.max(1,...arr.map(x=>+x.n));
@@ -1219,6 +1237,8 @@ function renderAdmin(){
   const st=[['Utilisateurs',s.users],['Nouveaux 24 h',s.new24],['Nouveaux 7 j',s.new7],['Actifs 24 h',s.active24],['Suspendus',s.banned],['Demandes en attente',s.pending],['Publications',s.posts],['Photos',s.photos],['Vidéos',s.videos],['J’aime',s.likes],['Commentaires',s.comments],['Abonnements',s.follows],['Stories',s.stories],['Messages (nombre)',s.messages]];
   $('#adBox').innerHTML=`<div class="astats">${st.map(x=>`<div class="stat"><b>${fmt(+x[1]||0)}</b><span>${x[0]}</span></div>`).join('')}</div>
   ${barsHtml(s.signups,'Inscriptions, 14 derniers jours')}${barsHtml(s.postsday,'Publications, 14 derniers jours')}
+  <div class="sect">Publicité et argent</div>
+  <div id="adMoney">${adAdminHtml()}</div>
   <div class="sect">Musiques (${D.music.length})</div>
   <div id="adMusic">${musicAdminHtml()}</div>
   <div class="sect">Signalements (${(AD.r||[]).length})</div>
@@ -1464,6 +1484,29 @@ document.addEventListener('click',e=>{
   else if(a==='mupload')musicUpload();
   else if(a==='mfeat')guarded('mf'+id,async()=>{const t=D.music.find(x=>x.id===id);if(!t)return;const r=await sb.from('music_tracks').update({featured:!t.top}).eq('id',id);if(r.error)throw r.error;await loadMusic();renderAdmin()});
   else if(a==='mdel'){if(!confirm('Supprimer cette musique ?'))return;guarded('md'+id,async()=>{const t=D.music.find(x=>x.id===id);const r=await sb.from('music_tracks').delete().eq('id',id);if(r.error)throw r.error;if(t){try{sb.storage.from('posts').remove([t.path])}catch(e){}}await loadMusic();renderAdmin();toast('Musique supprimée')})}
+  else if(a==='adhub')adHubSheet();
+  else if(a==='adnew')adNewSheet();
+  else if(a==='adfpick')adfPick();
+  else if(a==='adfsend')adfSend();
+  else if(a==='boostlist')boostListSheet();
+  else if(a==='boostpick')boostSheet(id);
+  else if(a==='boostsend')guarded('bs'+id,async()=>{
+    const r=await sb.rpc('request_boost',{p_post:id,p_days:+($('#bsD')||{}).value||7});if(r.error)throw r.error;
+    const res=r.data||{};await loadAds();
+    if(res.status==='active'){toast('Publication mise en avant');closeSheet();renderAll()}else paySheet('boost',res);
+  });
+  else if(a==='myads')guarded('myads',myAdsSheet);
+  else if(a==='payclaim')guarded('pc'+id,async()=>{const r=await sb.rpc('claim_payment',{p_kind:b.dataset.k,p_id:id});if(r.error)throw r.error;toast('Merci ! Le fondateur va vérifier ton paiement');await myAdsSheet()});
+  else if(a==='payhow'){const k=b.dataset.k,x=(k==='ad'?D.myAds:D.myBoosts).find(q=>q.id===id);if(x)paySheet(k,{id:x.id,ref:x.ref,amount:x.amount,currency:x.currency})}
+  else if(a==='adoact')guarded('ao'+id,async()=>{const r=await sb.rpc('ad_owner_action',{p_id:id,p_action:b.dataset.v});if(r.error)throw r.error;await loadAds();await myAdsSheet()});
+  else if(a==='boostdel')guarded('bd'+id,async()=>{const r=await sb.rpc('boost_owner_delete',{p_id:id});if(r.error)throw r.error;await myAdsSheet()});
+  else if(a==='admenu')adMenuSheet(id);
+  else if(a==='adhide'){hideAd(id);closeSheet();renderAll();toast('Publicité masquée')}
+  else if(a==='adclick')adClick(id);
+  else if(a==='adopen'||a==='adprev')adDetailSheet(id);
+  else if(a==='adact')guarded('aa'+id,()=>adAdminAction(b.dataset.k,id,b.dataset.v));
+  else if(a==='adsave')guarded('adsave',adAdminSave);
+  else if(a==='adtoggle')guarded('adt',adAdminToggle);
   else if(a==='copick')coPickSheet();
   else if(a==='copartner'){COPART=b.dataset.u||'';coBtnSync();closeSheet()}
   else if(a==='coans'){const i=b.dataset.id,v=b.dataset.v==='1';guarded('co'+i,async()=>{const r=await sb.rpc('answer_collab',{pid:i,ok:v});if(r.error)throw r.error;await loadPosts();toast(v?'Publication ajoutée à ton profil':'Refusé')})}
@@ -2468,7 +2511,7 @@ async function loadNotifs(){
 }
 function notifPlain(k,a){
   const who=nm(a).split(' ')[0];
-  return k==='collab'?who+' te propose une publication à deux':k==='album'?who+' t’invite dans un album partagé':k==='like'?who+' a aimé ta publication':k==='comment'?who+' a commenté ta publication':who+' s’est abonné à toi';
+  return k==='ad_on'?'Ta publicité est maintenant en ligne':k==='boost_on'?'Ta publication est mise en avant':k==='ad_no'?'Ta demande de publicité a été refusée':k==='collab'?who+' te propose une publication à deux':k==='album'?who+' t’invite dans un album partagé':k==='like'?who+' a aimé ta publication':k==='comment'?who+' a commenté ta publication':who+' s’est abonné à toi';
 }
 function renderBell(){
   const n=D.notifs.filter(x=>!x.seen).length,b=$('#chipBell');
@@ -2521,6 +2564,7 @@ function notifSheet(){
   });
   $('#sheetBody').querySelectorAll('[data-nid]').forEach(b=>b.addEventListener('click',()=>{
     const n=D.notifs.find(x=>x.id===b.dataset.nid);closeSheet();if(!n)return;
+    if(n.k==='ad_on'||n.k==='ad_no'||n.k==='boost_on'){setTimeout(()=>guarded('myads',myAdsSheet),60);return}
     if(n.k==='collab'||n.k==='album')go('feed');else if(n.k!=='follow'&&n.post&&byId(n.post))commentSheet(n.post);else if(n.k==='follow')go('me');
   }));
   const ids=D.notifs.filter(n=>!n.seen).map(n=>n.id);
@@ -2737,14 +2781,14 @@ async function sendReport(){
   if(!sel||!RP){toast('Choisis une raison');return}
   const k=RP;
   await guarded('rpsend',async()=>{
-    const r=await sb.rpc('send_report',{p_kind:k.kind,p_target:k.target,p_tid:k.tid||null,p_reason:REPORT_REASONS[+sel.dataset.rr],p_details:($('#rpD').value||'').trim()||null});
+    const r=k.kind==='ad'?await sb.rpc('report_ad',{p_ad:k.tid,p_reason:REPORT_REASONS[+sel.dataset.rr]}):await sb.rpc('send_report',{p_kind:k.kind,p_target:k.target,p_tid:k.tid||null,p_reason:REPORT_REASONS[+sel.dataset.rr],p_details:($('#rpD').value||'').trim()||null});
     if(r.error)throw r.error;
     closeSheet();toast('Merci, signalement envoyé');
   });
 }
 function reportsHtml(){
   const l=AD.r||[];
-  const KN={post:'Publication',comment:'Commentaire',user:'Compte',chat:'Discussion',story:'Story'};
+  const KN={post:'Publication',comment:'Commentaire',user:'Compte',chat:'Discussion',story:'Story',ad:'Publicité'};
   if(!l.length)return '<div class="empty">Aucun signalement en attente.</div>';
   return l.map(x=>`<div class="rrow"><b>${esc(KN[x.kind]||x.kind)} · ${esc(x.reason)}</b><p>Contre : ${esc(nm(x.target_user))} · par ${esc(nm(x.reporter))} · ${esc(dFr(x.created_at))}</p>${x.preview?`<p>« ${esc(x.preview)} »</p>`:''}${x.details?`<p>${esc(x.details)}</p>`:''}${x.snapshot?`<p>Messages joints :\n${esc(x.snapshot)}</p>`:''}<div class="row">${x.kind==='post'||x.kind==='comment'?`<button class="btn ghost" data-act="rpact" data-v="del" data-rid="${esc(x.id)}">Supprimer le contenu</button>`:''}<button class="btn ghost" data-act="rpact" data-v="ban" data-rid="${esc(x.id)}">Suspendre l’auteur</button><button class="btn ghost" data-act="rpact" data-v="ign" data-rid="${esc(x.id)}">Ignorer</button></div></div>`).join('');
 }
@@ -2752,7 +2796,7 @@ async function reportAction(rid,v){
   const x=(AD.r||[]).find(q=>q.id===rid);if(!x)return;
   if(v==='del'){
     if(!confirm('Supprimer ce contenu ?'))return;
-    const r=x.kind==='post'?await sb.rpc('admin_delete_post',{pid:x.tid}):await sb.rpc('admin_delete_comment',{cid:x.tid});
+    const r=x.kind==='ad'?await sb.rpc('admin_ad_action',{p_kind:'ad',p_id:x.tid,p_action:'pause',p_days:null}):x.kind==='post'?await sb.rpc('admin_delete_post',{pid:x.tid}):await sb.rpc('admin_delete_comment',{cid:x.tid});
     if(r.error)throw r.error;
   }else if(v==='ban'){
     if(!confirm('Suspendre ce compte ?'))return;
@@ -3054,9 +3098,10 @@ var VM={items:[],fmt:'v',style:'zoom',music:'synth:joie',orig:'0',caption:'',sto
 const SYNTHS=[{id:'joie',name:'Nuvalk Joie',desc:'Joyeux et entraînant',bpm:112},{id:'calme',name:'Nuvalk Calme',desc:'Doux et posé',bpm:72},{id:'energie',name:'Nuvalk Énergie',desc:'Rapide et puissant',bpm:128},{id:'mystere',name:'Nuvalk Mystère',desc:'Sombre et intriguant',bpm:90}];
 async function loadMusic(){
   try{
-    const r=await sb.from('music_tracks').select('id,title,artist,media_path,featured,created_at').order('created_at',{ascending:false}).limit(300);
+    let r=await sb.from('music_tracks').select('id,title,artist,media_path,featured,created_at,sponsor,uses').order('created_at',{ascending:false}).limit(300);
+    if(r.error)r=await sb.from('music_tracks').select('id,title,artist,media_path,featured,created_at').order('created_at',{ascending:false}).limit(300);
     if(r.error)return;
-    D.music=r.data.map(x=>({id:x.id,title:x.title,artist:x.artist||'',path:x.media_path,top:!!x.featured})).sort((a,b)=>(b.top-a.top));
+    D.music=r.data.map(x=>({id:x.id,title:x.title,artist:x.artist||'',path:x.media_path,top:!!x.featured,sponsor:x.sponsor||'',uses:x.uses||0})).sort((a,b)=>(b.top-a.top));
     schedule();
   }catch(e){}
 }
@@ -3100,7 +3145,7 @@ function vmMusicHtml(){
   const sel=t=>VM.music===t?' sel':'';
   const row=(t,name,desc)=>`<div class="vmrow"><button type="button" class="conv${sel(t)}" data-act="vmmusic" data-t="${esc(t)}" style="margin:0"><div class="who"><b>${esc(name)}</b>${desc?`<span>${esc(desc)}</span>`:''}</div></button>${t?`<button type="button" class="ic2" data-act="vmprev" data-t="${esc(t)}" aria-label="Écouter">▶</button>`:''}</div>`;
   return row('','Sans musique','')+'<div class="sect">Musiques Nuvalk</div>'+SYNTHS.map(x=>row('synth:'+x.id,x.name,x.desc)).join('')
-    +(D.music.length?'<div class="sect">Bibliothèque</div>'+D.music.map(x=>row('file:'+x.path,(x.top?'★ ':'')+x.title,(x.top?'À la une · ':'')+(x.artist||''))).join(''):'');
+    +(D.music.length?'<div class="sect">Bibliothèque</div>'+D.music.map(x=>row('file:'+x.path,(x.top?'★ ':'')+x.title,(x.top?'À la une · ':'')+(x.sponsor?'Sponsorisé par '+x.sponsor:(x.artist||'')))).join(''):'');
 }
 function vmReset(){VM.items.forEach(x=>{try{URL.revokeObjectURL(x.url)}catch(e){}});VM.items=[];VM.stop=false}
 const vmTotal=()=>VM.items.reduce((a,x)=>a+x.dur,0);
@@ -3230,7 +3275,7 @@ function vmFinish(r,back){
   if(r.blob.size<2000){toast('La création a échoué, réessaie');back();return}
   if(VM.url)URL.revokeObjectURL(VM.url);
   VM.blob=r.blob;VM.url=URL.createObjectURL(r.blob);VM.name='nuvalk-video-'+Date.now().toString(36)+'.'+(r.type.includes('mp4')?'mp4':'webm');
-  VM.back=back;
+  VM.back=back;trackMusic();
   swapSheet(`<h2>Ta vidéo est prête</h2><video controls playsinline src="${esc(VM.url)}" class="vmcv"></video><p class="hint" style="margin:6px 0">${(r.blob.size/1048576).toFixed(1)} Mo</p><div class="act-sheet"><button type="button" data-act="vmuse">Utiliser pour ma publication</button><button type="button" data-act="vmdl">Télécharger</button><button type="button" data-act="vmagain">Modifier et refaire</button></div>`);
 }
 function vmBgFrom(src,sw,sh,W,H){
@@ -3576,12 +3621,271 @@ async function atRender(){
   const r=await vmRecordRun({T,frame,ac,dest,hasAudio:!!mp,startAudio:()=>vmMusicPlay(ac,mg,mp,T)});
   vmFinish(r,()=>atSheet(true));
 }
+/* ---------- publicité, mise en avant et argent ---------- */
+const adsOn=()=>!!D.cfg&&D.cfg.ads_enabled==='1';
+const adCur=()=>(D.cfg&&D.cfg.currency)||'USD';
+const adPrice=k=>+((D.cfg&&D.cfg[k])||0)||0;
+const isFounderU=()=>D.badges[uid]==='founder';
+const adMoney=n=>{n=+n||0;return (Math.round(n*100)/100).toString().replace('.',',')};
+function hiddenAds(){try{return JSON.parse(localStorage.getItem('nuvalk_hadv')||'[]')}catch(e){return[]}}
+function hideAd(id){try{const l=hiddenAds();if(!l.includes(id))l.push(id);localStorage.setItem('nuvalk_hadv',JSON.stringify(l.slice(-200)))}catch(e){}}
+async function loadAds(){
+  try{
+    const c=await sb.from('app_settings').select('key,value');
+    if(c.error||!c.data)return;
+    const cfg={};c.data.forEach(x=>{cfg[x.key]=x.value});D.cfg=cfg;
+    const r=await Promise.all([sb.rpc('active_ads'),sb.rpc('active_boosts')]);
+    D.ads=(!r[0].error&&Array.isArray(r[0].data))?r[0].data:[];
+    D.boosted=(!r[1].error&&Array.isArray(r[1].data))?r[1].data.map(String):[];
+    schedule();
+  }catch(e){}
+}
+function boostTag(p){return adsOn()&&D.boosted&&D.boosted.length&&D.boosted.includes(String(p.id))?'<span class="adtag">Mis en avant</span>':''}
+function withAds(posts,kind){
+  if(!adsOn()||!posts.length)return posts;
+  const every=Math.max(3,Math.min(30,+D.cfg.ads_every||6)),hid=hiddenAds();
+  const ads=D.ads.filter(a=>!hid.includes(a.id));
+  const bset=new Set(D.boosted.map(String));
+  const bp=posts.filter(p=>bset.has(String(p.id))),rest=posts.filter(p=>!bset.has(String(p.id)));
+  const q=[],m=Math.max(ads.length,bp.length);
+  for(let i=0;i<m;i++){if(i<ads.length)q.push({id:'ad:'+ads[i].id,ad:ads[i]});if(i<bp.length)q.push(bp[i])}
+  if(!q.length)return posts;
+  const out=[];let qi=0;
+  rest.forEach((p,i)=>{out.push(p);if((i+1)%every===0&&qi<q.length)out.push(q[qi++])});
+  if(qi===0)out.push(q[qi++]);
+  while(qi<q.length){const x=q[qi++];if(!x.ad)out.push(x)}
+  return out;
+}
+function gridAds(tiles){
+  if(!adsOn()||!tiles.length)return tiles.join('');
+  const hid=hiddenAds(),ads=D.ads.filter(a=>a.media_path&&!hid.includes(a.id));
+  if(!ads.length)return tiles.join('');
+  const step=Math.max(6,(+D.cfg.ads_every||6)*2),out=[];let k=0;
+  tiles.forEach((t,i)=>{
+    out.push(t);
+    if((i+1)%step===0||(i===tiles.length-1&&k===0)){
+      const a=ads[k++%ads.length],u=esc(postUrl(a.media_path));
+      out.push(`<button class="tile adtile" data-ad="${esc(a.id)}" data-act="adopen" data-id="${esc(a.id)}" aria-label="Publicité : ${esc(a.title)}">${a.media_kind==='video'?`<video src="${u}#t=0.1" preload="metadata" muted playsinline></video>`:`<img loading="lazy" src="${u}" alt="">`}<span class="adtag">Sponsorisé</span></button>`);
+    }
+  });
+  return out.join('');
+}
+function adMediaHtml(a){
+  if(!a.media_path)return '';
+  const u=esc(postUrl(a.media_path));
+  return `<div class="media photo adm">${a.media_kind==='video'?`<video src="${u}" controls muted playsinline preload="metadata"></video>`:`<img loading="lazy" src="${u}" alt="${esc(a.title)}">`}</div>`;
+}
+function adPSlots(a){
+  return {
+    h:`<div class="post-h"><div class="plink"><span class="adlogo" aria-hidden="true">📣</span><div class="who"><b>${esc(a.advertiser||'Annonceur')}</b><span><span class="adtag">Sponsorisé</span></span></div></div><button class="follow" data-act="admenu" data-id="${esc(a.id)}" aria-label="Options de la publicité" style="padding:6px 10px">⋯</button></div>`,
+    m:adMediaHtml(a),
+    c:`<p class="cap"><b>${esc(a.title)}</b>${a.body?'<br>'+esc(a.body):''}</p>`,
+    a:a.link?`<div class="acts"><button type="button" class="btn adcta" data-act="adclick" data-id="${esc(a.id)}">En savoir plus</button></div>`:''
+  };
+}
+function adVSlots(a){
+  const u=a.media_path?esc(postUrl(a.media_path)):'';
+  return {
+    m:!u?'':(a.media_kind==='video'?`<video src="${u}" loop muted playsinline preload="metadata"></video>`:`<img src="${u}" alt="" style="width:100%;height:100%;object-fit:contain">`),
+    i:`<b>${esc(a.advertiser||'Annonceur')}</b><span class="adtag">Sponsorisé</span><p><b>${esc(a.title)}</b>${a.body?' · '+esc(a.body):''}</p>`,
+    r:`${a.link?`<button class="vbtn" data-act="adclick" data-id="${esc(a.id)}" aria-label="Ouvrir le lien"><span style="font-size:24px;line-height:1">↗</span><span>Ouvrir</span></button>`:''}<button class="vbtn" data-act="admenu" data-id="${esc(a.id)}" aria-label="Options de la publicité"><span style="font-size:24px;line-height:1">⋯</span></button>`
+  };
+}
+const adSeen=new Set();
+const adIO=('IntersectionObserver' in window)?new IntersectionObserver(es=>es.forEach(e=>{
+  if(!e.isIntersecting||e.intersectionRatio<.5)return;
+  const id=e.target.dataset.ad;if(!id||adSeen.has(id))return;
+  adSeen.add(id);adIO.unobserve(e.target);
+  try{sb.rpc('ad_track',{p_ad:id,p_kind:'view'}).then(()=>{},()=>{})}catch(x){}
+}),{threshold:[.5]}):null;
+function adScan(){if(!adIO)return;document.querySelectorAll('[data-ad]:not([data-adobs])').forEach(el=>{el.dataset.adobs='1';adIO.observe(el)})}
+function adFind(id){return D.ads.find(x=>x.id===id)||((AD&&AD.m&&AD.m.ads)||[]).find(x=>x.id===id)||D.myAds.find(x=>x.id===id)}
+function adClick(id){
+  const a=adFind(id);if(!a||!a.link||!/^https:\/\//i.test(a.link))return;
+  try{sb.rpc('ad_track',{p_ad:id,p_kind:'click'}).then(()=>{},()=>{})}catch(e){}
+  window.open(a.link,'_blank','noopener');
+}
+function adDetailSheet(id){
+  const a=adFind(id);if(!a)return;
+  swapSheet(`<h2>${esc(a.title)}</h2><p><span class="adtag">Sponsorisé</span> ${esc(a.advertiser||'')}</p>${adMediaHtml(a)}${a.body?`<p>${esc(a.body)}</p>`:''}<div class="act-sheet">${a.link?`<button type="button" data-act="adclick" data-id="${esc(a.id)}">En savoir plus</button>`:''}${a.owner!==uid?`<button type="button" data-act="admenu" data-id="${esc(a.id)}">Masquer ou signaler</button>`:''}</div>`);
+  if(a.owner!==uid&&D.ads.some(x=>x.id===id)){try{sb.rpc('ad_track',{p_ad:id,p_kind:'view'}).then(()=>{},()=>{})}catch(e){}}
+}
+function adMenuSheet(id){
+  const a=adFind(id);if(!a)return;
+  swapSheet(`<h2>Publicité</h2><div class="act-sheet"><button type="button" data-act="adhide" data-id="${esc(id)}">Masquer cette publicité</button>${a.owner!==uid?`<button type="button" data-act="rpopen" data-k="ad" data-u="${esc(a.owner)}" data-t="${esc(id)}">Signaler cette publicité</button>`:''}</div>`);
+}
+/* --- côté utilisateur --- */
+function adHubSheet(){
+  const f=isFounderU();
+  swapSheet(`<h2>Publicité et mise en avant</h2>
+  <p style="color:var(--muted);margin:0 0 8px">Fais connaître ton produit ou ta publication à tous les utilisateurs de Nuvalk.</p>
+  <div class="act-sheet"><button type="button" data-act="adnew">Faire de la publicité</button><button type="button" data-act="boostlist">Mettre une de mes publications en avant</button><button type="button" data-act="myads">Mes publicités et mes mises en avant</button></div>
+  <p class="hint" style="margin:10px 0 0">Tarifs : publicité ${adMoney(adPrice('ad_price_day'))} ${esc(adCur())} par jour · mise en avant ${adMoney(adPrice('boost_price_day'))} ${esc(adCur())} par jour. Tu paies par Mobile Money. Ta publicité est publiée dès que le fondateur a confirmé ton paiement.${f?' (Toi, fondateur : tout est gratuit et immédiat.)':''}</p>`);
+}
+var ADF={title:'',body:'',link:'',adv:'',days:7,file:null,forever:false};
+function adfCapture(){
+  const g=id=>{const e=$(id);return e?e.value:null};
+  if(!$('#adfT'))return;
+  ADF.title=g('#adfT');ADF.body=g('#adfB');ADF.link=g('#adfL');ADF.adv=g('#adfA');ADF.days=+g('#adfD')||7;
+  const fe=$('#adfF');if(fe)ADF.forever=fe.value==='1';
+}
+function adfPrice(){
+  if(isFounderU())return 'Gratuit pour toi (fondateur) : la publicité est mise en ligne tout de suite.';
+  const d=+(($('#adfD')||{}).value)||ADF.days;
+  return 'Prix : '+adMoney(d*adPrice('ad_price_day'))+' '+adCur()+' pour '+d+' jour'+(d>1?'s':'')+'. Tu paies après l’envoi. La publicité est publiée quand le fondateur a confirmé ton paiement. Il peut refuser une publicité qui ne respecte pas les règles.';
+}
+function adNewSheet(keep){
+  if(!keep)ADF={title:'',body:'',link:'',adv:'',days:7,file:null,forever:false};
+  const f=isFounderU();
+  swapSheet(`<h2>Faire de la publicité</h2><div class="vmbox">
+  <input class="search" id="adfT" maxlength="60" placeholder="Titre (60 lettres maximum)" aria-label="Titre" value="${esc(ADF.title)}">
+  <textarea class="search" id="adfB" maxlength="200" rows="3" placeholder="Texte (200 lettres maximum)" aria-label="Texte">${esc(ADF.body)}</textarea>
+  <input class="search" id="adfL" maxlength="300" inputmode="url" placeholder="Lien https:// (facultatif)" aria-label="Lien" value="${esc(ADF.link)}">
+  <input class="search" id="adfA" maxlength="60" placeholder="Nom de l’annonceur (facultatif)" aria-label="Nom de l’annonceur" value="${esc(ADF.adv)}">
+  <button type="button" class="btn ghost" data-act="adfpick">${ADF.file?'Changer l’image ou la vidéo':'Ajouter une image ou une vidéo'}</button>
+  ${ADF.file?`<p class="hint" style="margin:0">${esc(ADF.file.name)}</p>`:''}
+  <label>Durée<select id="adfD" aria-label="Durée">${[1,3,7,14,30].map(n=>`<option value="${n}"${ADF.days===n?' selected':''}>${n} jour${n>1?'s':''}</option>`).join('')}</select></label>
+  ${f?`<label>Sans date de fin<select id="adfF" aria-label="Sans date de fin"><option value="0"${ADF.forever?'':' selected'}>Non</option><option value="1"${ADF.forever?' selected':''}>Oui</option></select></label>`:''}
+  <p class="hint" id="adfP" style="margin:0">${adfPrice()}</p>
+  <button type="button" class="btn" data-act="adfsend" style="width:100%">${f?'Mettre en ligne':'Envoyer ma publicité'}</button></div>`);
+}
+document.addEventListener('change',e=>{if(e.target.id==='adfD'){const p=$('#adfP');if(p)p.textContent=adfPrice()}});
+function adfPick(){
+  adfCapture();
+  const inp=document.createElement('input');inp.type='file';inp.accept='image/*,video/*';inp.style.display='none';
+  inp.addEventListener('change',()=>{
+    const f=inp.files[0];inp.remove();if(!f)return;
+    if(!isImgF(f)&&!isVidF(f)){toast('Choisis une image ou une vidéo');return}
+    if(f.size>MAXBYTES){toast('Fichier trop lourd (50 Mo maximum)');return}
+    ADF.file=f;adNewSheet(true);
+  });
+  document.body.appendChild(inp);inp.click();
+}
+async function adfSend(){
+  adfCapture();
+  const t=(ADF.title||'').trim(),l=(ADF.link||'').trim();
+  if(t.length<3){toast('Écris un titre (3 lettres au moins)');return}
+  if(l&&!/^https:\/\//i.test(l)){toast('Le lien doit commencer par https://');return}
+  await guarded('adfsend',async()=>{
+    let path=null,kind=null;
+    if(ADF.file){
+      toast('Envoi du fichier…');
+      const isV=isVidF(ADF.file);let body=ADF.file,ext=extOf(ADF.file),ct=ADF.file.type||'application/octet-stream';
+      if(!isV&&ADF.file.size>200000&&!/gif|svg/i.test(ct)){const sh=await shrink(ADF.file,1600,.85);if(sh&&sh!==ADF.file&&sh.size<ADF.file.size){body=sh;ext='jpg';ct='image/jpeg'}}
+      path=uid+'/ad_'+Date.now()+'_'+rnd()+'.'+ext;kind=isV?'video':'image';
+      const up=await sb.storage.from('posts').upload(path,body,{contentType:ct,upsert:false});
+      if(up.error)throw up.error;
+    }
+    const r=await sb.rpc('create_ad',{p_title:t,p_body:(ADF.body||'').trim()||null,p_link:l||null,p_media:path,p_kind:kind,p_days:ADF.days,p_advertiser:(ADF.adv||'').trim()||null,p_forever:!!ADF.forever});
+    if(r.error)throw r.error;
+    const res=r.data||{};
+    await loadAds();
+    if(res.status==='active'){
+      toast('Publicité en ligne');
+      if(view==='admin'){await loadAdmin();closeSheet()}else myAdsSheet();
+    }else paySheet('ad',res);
+  });
+}
+function payInfoHtml(kind,res){
+  const c=D.cfg||{},cur=res.currency||adCur();
+  return `<p style="margin:0 0 8px">Pour activer ${kind==='ad'?'ta publicité':'la mise en avant'}, envoie <b>${adMoney(res.amount)} ${esc(cur)}</b> par Mobile Money${c.pay_note?' ('+esc(c.pay_note)+')':''} :</p>
+  <div class="payb"><div>Numéro : <b>${esc(c.pay_number||'pas encore indiqué')}</b></div>${c.pay_name?`<div>Nom : <b>${esc(c.pay_name)}</b></div>`:''}<div>Référence à écrire : <b>${esc(res.ref)}</b></div></div>
+  <p class="hint" style="margin:8px 0 0">Quand c’est fait, touche « J’ai payé ». Le fondateur vérifie ton paiement puis ${kind==='ad'?'publie ta publicité':'met ta publication en avant'}. Tu seras prévenu dans les notifications.</p>`;
+}
+function paySheet(kind,res){
+  swapSheet(`<h2>Dernière étape : le paiement</h2>${payInfoHtml(kind,res)}<div class="act-sheet"><button type="button" data-act="payclaim" data-k="${kind}" data-id="${esc(res.id)}">J’ai payé</button><button type="button" data-act="myads">Plus tard</button></div>`);
+}
+const adSt=x=>{
+  const ended=x.ends_at&&new Date(x.ends_at)<new Date();
+  if(x.status==='active')return ended?'Terminée':'En ligne';
+  return {awaiting_payment:'À payer',payment_sent:'Paiement en vérification',paused:'En pause',rejected:'Refusée'}[x.status]||x.status;
+};
+async function myAdsSheet(){
+  const r=await Promise.all([sb.from('ads').select('*').eq('owner',uid).order('created_at',{ascending:false}).limit(50),sb.from('boosts').select('*').eq('owner',uid).order('created_at',{ascending:false}).limit(50)]);
+  if(r[0].error||r[1].error){toast('Active d’abord le SQL de la publicité dans Supabase');return}
+  D.myAds=r[0].data||[];D.myBoosts=r[1].data||[];
+  const ended=x=>x.status==='active'&&x.ends_at&&new Date(x.ends_at)<new Date();
+  const btns=(x,k)=>{
+    const b=[];
+    if(x.status==='awaiting_payment'){b.push(`<button type="button" class="btn" data-act="payclaim" data-k="${k}" data-id="${esc(x.id)}">J’ai payé</button>`,`<button type="button" class="btn ghost" data-act="payhow" data-k="${k}" data-id="${esc(x.id)}">Comment payer</button>`)}
+    if(k==='ad'&&x.status==='active'&&!ended(x))b.push(`<button type="button" class="btn ghost" data-act="adoact" data-v="pause" data-id="${esc(x.id)}">Pause</button>`);
+    if(k==='ad'&&x.status==='paused')b.push(`<button type="button" class="btn ghost" data-act="adoact" data-v="resume" data-id="${esc(x.id)}">Reprendre</button>`);
+    if(['awaiting_payment','rejected'].includes(x.status)||(k==='ad'&&x.status==='paused'))b.push(`<button type="button" class="btn ghost" data-act="${k==='ad'?'adoact':'boostdel'}" data-v="delete" data-id="${esc(x.id)}">Supprimer</button>`);
+    return b.length?`<div class="abtns">${b.join('')}</div>`:'';
+  };
+  const ar=D.myAds.map(x=>`<div class="arow col"><div class="who"><b>📣 ${esc(x.title)}</b><span>${esc(adSt(x))} · ${adMoney(x.amount)} ${esc(x.currency||adCur())} · réf. ${esc(x.ref)}</span>${x.starts_at?`<span>👁 ${x.views} vues · 👆 ${x.clicks} clics${x.ends_at?' · jusqu’au '+esc(dFr(x.ends_at)):''}</span>`:''}</div>${btns(x,'ad')}</div>`).join('');
+  const br=D.myBoosts.map(x=>{const po=byId(x.post_id);return `<div class="arow col"><div class="who"><b>⭐ ${esc(po&&po.text?String(po.text).slice(0,40):'Publication')}</b><span>${esc(adSt(x))} · ${adMoney(x.amount)} ${esc(x.currency||adCur())} · réf. ${esc(x.ref)}</span>${x.ends_at?`<span>Jusqu’au ${esc(dFr(x.ends_at))}</span>`:''}</div>${btns(x,'boost')}</div>`}).join('');
+  swapSheet(`<h2>Mes publicités et mises en avant</h2>${ar||br?ar+br:'<div class="empty">Rien pour l’instant.</div>'}<div class="act-sheet" style="margin-top:10px"><button type="button" data-act="adhub">Retour</button></div>`);
+}
+function boostListSheet(){
+  const mine=D.posts.filter(p=>p.uid===uid&&visP(p)).slice(0,12);
+  swapSheet(`<h2>Quelle publication mettre en avant ?</h2>${mine.length?mine.map(p=>`<button type="button" class="conv" data-act="boostpick" data-id="${esc(p.id)}" style="margin-top:8px"><div class="who"><b>${p.t==='photo'?'📷 Photo':p.t==='video'?'🎬 Vidéo':'📝 Texte'}</b><span>${esc(String(p.text||'(sans texte)').slice(0,60))}</span></div></button>`).join(''):'<div class="empty">Tu n’as pas encore de publication.</div>'}<div class="act-sheet" style="margin-top:10px"><button type="button" data-act="adhub">Retour</button></div>`);
+}
+function boostSheet(pid){
+  const f=isFounderU(),po=byId(pid);if(!po)return;
+  swapSheet(`<h2>Mettre en avant</h2><p style="color:var(--muted);margin:0 0 8px">« ${esc(String(po.text||'(sans texte)').slice(0,80))} » apparaîtra plus haut dans le fil des autres, avec la mention « Mis en avant ».</p>
+  <label class="prow"><span><b>Durée</b></span><select id="bsD" aria-label="Durée">${[1,3,7,14,30].map(n=>`<option value="${n}"${n===7?' selected':''}>${n} jour${n>1?'s':''}</option>`).join('')}</select></label>
+  <p class="hint" id="bsP" style="margin:8px 0">${f?'Gratuit pour toi (fondateur).':'Prix : '+adMoney(7*adPrice('boost_price_day'))+' '+adCur()}</p>
+  <button type="button" class="btn" data-act="boostsend" data-id="${esc(pid)}" style="width:100%">Demander la mise en avant</button>`);
+}
+document.addEventListener('change',e=>{if(e.target.id==='bsD'){const p=$('#bsP');if(p&&!isFounderU())p.textContent='Prix : '+adMoney(+e.target.value*adPrice('boost_price_day'))+' '+adCur()}});
+/* --- côté fondateur --- */
+function adAdminHtml(){
+  const c=D.cfg||{},M=AD&&AD.m,on=adsOn();
+  const inp=(id,lab,val,ph)=>`<label class="prow col"><b>${lab}</b><input class="search" id="${id}" value="${esc(val||'')}" placeholder="${esc(ph||'')}" aria-label="${lab}"></label>`;
+  let h=`<button type="button" class="btn ${on?'':'ghost'}" data-act="adtoggle" style="width:100%">${on?'Publicité ALLUMÉE : touche pour éteindre':'Publicité ÉTEINTE : touche pour allumer'}</button>
+  <p class="hint" style="margin:6px 0">Éteinte : personne ne voit de pub ni de mise en avant, et le menu Publicité disparaît chez les utilisateurs.</p>`;
+  if(!M)return h+'<div class="empty">Lance d’abord le SQL « ads.sql » dans Supabase pour activer cette section.</div>';
+  const paid=[];const tot={};
+  M.ads.concat(M.boosts).forEach(x=>{if(x.paid_at&&!x.by_founder&&+x.amount>0){const k=x.currency||'USD';tot[k]=(tot[k]||0)+(+x.amount)}});
+  const money=Object.keys(tot).map(k=>adMoney(tot[k])+' '+k).join(' · ')||'0';
+  h+=`<div class="astats" style="margin-top:8px"><div class="stat"><b>${esc(money)}</b><span>Argent confirmé</span></div></div>`;
+  const pend=[].concat(M.ads.filter(x=>['payment_sent','awaiting_payment'].includes(x.status)).map(x=>({k:'ad',x})),M.boosts.filter(x=>['payment_sent','awaiting_payment'].includes(x.status)).map(x=>({k:'boost',x}))).sort((a,b)=>(b.x.status==='payment_sent')-(a.x.status==='payment_sent'));
+  h+=`<div class="sect">À traiter (${pend.length})</div>`+(pend.length?pend.map(({k,x})=>{
+    const po=k==='boost'?byId(x.post_id):null;
+    return `<div class="arow col"><div class="who"><b>${k==='ad'?'📣 '+esc(x.title):'⭐ '+esc(po&&po.text?String(po.text).slice(0,40):'Publication')}</b><span>${esc(nm(x.owner))} · ${adMoney(x.amount)} ${esc(x.currency||'')} · ${x.days} j · réf. ${esc(x.ref)}</span><span>${x.status==='payment_sent'?'✅ Dit avoir payé : vérifie ton Mobile Money':'Pas encore payé'}</span></div><div class="abtns">${k==='ad'?`<button type="button" class="btn ghost" data-act="adprev" data-id="${esc(x.id)}">Voir</button>`:''}<button type="button" class="btn" data-act="adact" data-k="${k}" data-v="confirm" data-id="${esc(x.id)}">Paiement reçu</button><button type="button" class="btn ghost" data-act="adact" data-k="${k}" data-v="reject" data-id="${esc(x.id)}">Refuser</button></div></div>`;
+  }).join(''):'<div class="empty">Rien à traiter.</div>');
+  const live=[].concat(M.ads.filter(x=>['active','paused'].includes(x.status)).map(x=>({k:'ad',x})),M.boosts.filter(x=>['active','paused'].includes(x.status)).map(x=>({k:'boost',x})));
+  h+=`<div class="sect">Publicités et mises en avant (${live.length})</div><button type="button" class="btn ghost" data-act="adnew" style="width:100%;margin-bottom:6px">Créer une publicité (fondateur)</button>`+(live.length?live.map(({k,x})=>{
+    const po=k==='boost'?byId(x.post_id):null;
+    return `<div class="arow col"><div class="who"><b>${k==='ad'?'📣 '+esc(x.title):'⭐ '+esc(po&&po.text?String(po.text).slice(0,40):'Publication')}</b><span>${esc(adSt(x))} · ${esc(nm(x.owner))}${x.by_founder?' · gratuit':' · '+adMoney(x.amount)+' '+esc(x.currency||'')}${x.ends_at?' · jusqu’au '+esc(dFr(x.ends_at)):' · sans fin'}</span>${k==='ad'?`<span>👁 ${x.views} vues · 👆 ${x.clicks} clics</span>`:''}</div><div class="abtns">${k==='ad'?`<button type="button" class="btn ghost" data-act="adprev" data-id="${esc(x.id)}">Voir</button>`:''}<button type="button" class="btn ghost" data-act="adact" data-k="${k}" data-v="${x.status==='active'?'pause':'resume'}" data-id="${esc(x.id)}">${x.status==='active'?'Pause':'Reprendre'}</button><button type="button" class="btn ghost" data-act="adact" data-k="${k}" data-v="delete" data-id="${esc(x.id)}">Supprimer</button></div></div>`;
+  }).join(''):'<div class="empty">Aucune publicité en ligne.</div>');
+  h+=`<div class="sect">Réglages</div>`+inp('cfEvery','Une pub toutes les … publications',c.ads_every,'6')+inp('cfCur','Monnaie',c.currency,'USD')+inp('cfAd','Prix d’une publicité par jour',c.ad_price_day,'2')+inp('cfBoost','Prix d’une mise en avant par jour',c.boost_price_day,'1')+inp('cfNum','Ton numéro Mobile Money',c.pay_number,'+243…')+inp('cfName','Nom du compte Mobile Money',c.pay_name,'')+inp('cfNote','Moyens de paiement (texte)',c.pay_note,'M-Pesa, Airtel Money, Orange Money')+`<button type="button" class="btn" data-act="adsave" style="width:100%;margin-top:6px">Enregistrer les réglages</button>`;
+  return h;
+}
+async function adAdminAction(k,id,v){
+  if(v==='confirm'&&!confirm('Tu as bien reçu le paiement ? La pub sera mise en ligne.'))return;
+  if(v==='delete'&&!confirm('Supprimer définitivement ?'))return;
+  const r=await sb.rpc('admin_ad_action',{p_kind:k,p_id:id,p_action:v,p_days:null});
+  if(r.error)throw r.error;
+  await Promise.all([loadAdmin(),loadAds()]);
+  toast(v==='confirm'?'Paiement confirmé : en ligne':v==='reject'?'Refusé':v==='delete'?'Supprimé':'Mis à jour');
+}
+async function adAdminSave(){
+  const g=id=>(($('#'+id)||{}).value||'').trim();
+  const every=Math.max(3,Math.min(30,Math.round(+g('cfEvery')||6)));
+  const num=x=>{const n=parseFloat(String(x).replace(',','.'));return isFinite(n)&&n>=0?String(n):'0'};
+  const r=await sb.rpc('admin_set_settings',{p:{ads_every:String(every),currency:(g('cfCur')||'USD').slice(0,8),ad_price_day:num(g('cfAd')),boost_price_day:num(g('cfBoost')),pay_number:g('cfNum'),pay_name:g('cfName'),pay_note:g('cfNote')}});
+  if(r.error)throw r.error;
+  await loadAds();renderAdmin();toast('Réglages enregistrés');
+}
+async function adAdminToggle(){
+  const r=await sb.rpc('admin_set_settings',{p:{ads_enabled:adsOn()?'0':'1'}});
+  if(r.error)throw r.error;
+  await loadAds();renderAdmin();renderAll();toast(adsOn()?'Publicité allumée':'Publicité éteinte');
+}
+function trackMusic(){
+  try{
+    if(!VM.music||!VM.music.startsWith('file:'))return;
+    const t=D.music.find(x=>x.path===VM.music.slice(5));if(t)sb.rpc('music_used',{p_id:t.id}).then(()=>{},()=>{});
+  }catch(e){}
+}
 function musicAdminHtml(){
-  const l=D.music.map(t=>`<div class="arow"><div class="who"><b>${t.top?'★ ':''}${esc(t.title)}</b><span>${esc(t.artist||'Sans artiste')}</span></div><button class="btn ghost" data-act="mfeat" data-id="${esc(t.id)}">${t.top?'Retirer de la une':'À la une'}</button><button class="btn ghost" data-act="mdel" data-id="${esc(t.id)}">Supprimer</button></div>`).join('');
-  return `<p class="hint" style="margin:0 0 6px">Les musiques « À la une » passent en premier. N’ajoute que des musiques libres de droits ou dont tu as l’autorisation.</p><input class="search" id="mTitle" maxlength="60" placeholder="Titre de la musique" aria-label="Titre"><input class="search" id="mArtist" maxlength="60" placeholder="Artiste (facultatif)" aria-label="Artiste" style="margin-top:6px"><button class="btn" data-act="mupload" style="width:100%;margin-top:6px">Ajouter une musique (fichier audio)</button>`+(l||'<div class="empty" style="margin-top:8px">Aucune musique ajoutée. Les 4 musiques Nuvalk sont toujours disponibles.</div>');
+  const l=D.music.map(t=>`<div class="arow"><div class="who"><b>${t.top?'★ ':''}${esc(t.title)}</b><span>${esc(t.artist||'Sans artiste')}${t.sponsor?' · Sponsor : '+esc(t.sponsor):''} · ${t.uses||0} vidéo${(t.uses||0)>1?'s':''} créée${(t.uses||0)>1?'s':''}</span></div><button class="btn ghost" data-act="mfeat" data-id="${esc(t.id)}">${t.top?'Retirer de la une':'À la une'}</button><button class="btn ghost" data-act="mdel" data-id="${esc(t.id)}">Supprimer</button></div>`).join('');
+  return `<p class="hint" style="margin:0 0 6px">Les musiques « À la une » passent en premier. N’ajoute que des musiques libres de droits ou dont tu as l’autorisation.</p><input class="search" id="mTitle" maxlength="60" placeholder="Titre de la musique" aria-label="Titre"><input class="search" id="mArtist" maxlength="60" placeholder="Artiste (facultatif)" aria-label="Artiste" style="margin-top:6px"><input class="search" id="mSponsor" maxlength="60" placeholder="Sponsor : musicien ou marque qui paie (facultatif)" aria-label="Sponsor" style="margin-top:6px"><button class="btn" data-act="mupload" style="width:100%;margin-top:6px">Ajouter une musique (fichier audio)</button>`+(l||'<div class="empty" style="margin-top:8px">Aucune musique ajoutée. Les 4 musiques Nuvalk sont toujours disponibles.</div>');
 }
 function musicUpload(){
-  const title=($('#mTitle').value||'').trim(),artist=($('#mArtist').value||'').trim();
+  const title=($('#mTitle').value||'').trim(),artist=($('#mArtist').value||'').trim(),sponsor=(($('#mSponsor')||{}).value||'').trim();
   if(!title){toast('Écris le titre de la musique');return}
   const inp=document.createElement('input');inp.type='file';inp.accept='audio/*,.mp3,.m4a,.aac,.wav,.ogg';inp.style.display='none';
   inp.addEventListener('change',()=>{const f=inp.files[0];inp.remove();if(!f)return;
@@ -3591,7 +3895,8 @@ function musicUpload(){
       const ext=extOf(f),path=uid+'/music_'+Date.now()+'_'+rnd()+'.'+ext;
       const up=await sb.storage.from('posts').upload(path,f,{contentType:f.type||AUDMIME[ext]||'audio/mpeg',upsert:false});
       if(up.error)throw up.error;
-      const r=await sb.from('music_tracks').insert({title,artist:artist||null,media_path:path});
+      let r=await sb.from('music_tracks').insert(Object.assign({title,artist:artist||null,media_path:path},sponsor?{sponsor}:{}));
+      if(r.error&&sponsor)r=await sb.from('music_tracks').insert({title,artist:artist||null,media_path:path});
       if(r.error)throw r.error;
       await loadMusic();renderAdmin();toast('Musique ajoutée');
     });
@@ -3604,7 +3909,7 @@ async function start(user){
   $('#auth').hidden=true;$('#app').hidden=false;
   go('feed');renderAll();
   await loadPrivacy();
-  await Promise.all([loadProfiles(),loadPosts(),loadLikes(),loadComments(),loadFollows(),loadMsgs(),loadChats(),loadProgress(),loadStories(),loadNotifs(),loadGroups(),loadAlbums(),loadMusic()]);
+  await Promise.all([loadProfiles(),loadPosts(),loadLikes(),loadComments(),loadFollows(),loadMsgs(),loadChats(),loadProgress(),loadStories(),loadNotifs(),loadGroups(),loadAlbums(),loadMusic(),loadAds()]);
   await loadGroupMsgs();
   subscribe();subscribeGroups();subscribeAlbums();startPresence();schedule();loadVStats();
   if('Notification' in window&&Notification.permission==='granted')enablePush(false);
